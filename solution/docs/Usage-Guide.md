@@ -166,7 +166,7 @@ To accept a finding for a limited time, add `trisuella.waivers.json` at the root
 - `rule`, `path` (a glob relative to the repository root), `reason`, `approved_by` and `expires` (YYYY-MM-DD) are required. `line` and `ticket` are optional.
 - A waived finding stops blocking but is still printed and appears in SARIF as a suppressed result.
 - After `expires`, the finding blocks again and the gate also reports the expired waiver.
-- `expires` may be at most 365 days ahead. Leaked credentials (`TRISU-ZTC-03`) and scan-integrity findings cannot be waived.
+- `expires` may be at most 30 days ahead; renew a waiver by re-approving it. Leaked credentials (`TRISU-ZTC-03`) and scan-integrity findings cannot be waived.
 - A file that is not valid JSON, or has an entry missing a required field, is rejected whole and the gate fails.
 - Protect the file with CODEOWNERS, because it can turn findings off.
 - `governance.blocking_severities` in `trisuella.config.yaml` can only tighten the gate. If it leaves out `CRITICAL` or `HIGH`, the audit fails; use a waiver for a specific exception instead.

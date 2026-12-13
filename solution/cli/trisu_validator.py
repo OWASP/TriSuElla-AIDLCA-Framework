@@ -141,7 +141,7 @@ def outside_root(fpath: Path, root: Path):
 # A waiver is a time-boxed, owned, reasoned exception for one rule on one path.
 # JSON, not YAML, so it parses with the standard library on every supported Python.
 WAIVERS_FILE = "trisuella.waivers.json"
-WAIVER_MAX_DAYS = 365
+WAIVER_MAX_DAYS = 30  # each accepted risk is re-reviewed at least monthly
 # Leaked credentials are rotated, not waived. Scan-integrity findings are never waivable.
 NON_WAIVABLE_RULES = {"TRISU-ZTC-03"}
 _INTEGRITY_PREFIXES = ("Scan incomplete", "Symlink points outside", "Waiver ", "Gate policy")

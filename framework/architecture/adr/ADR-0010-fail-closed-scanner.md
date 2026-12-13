@@ -23,6 +23,6 @@ The gate preaches fail-closed (TRISU-ZTC-04) but `trisu_validator.py` swallows p
   - Expired waivers re-enforce the finding and add a HIGH finding.
   - Any malformed entry rejects the whole file (fail-closed).
   - Unused waivers print a warning.
-- **Limits:** expiry at most 365 days ahead. `TRISU-ZTC-03` (exposed secrets) cannot be waived: a leaked credential is rotated, not accepted. Scan-integrity findings (scan incomplete, outside-root symlink, waiver errors) cannot be waived.
+- **Limits:** expiry at most 30 days ahead (maintainer decision, 13 Dec 2026), so every accepted risk is re-approved at least monthly. `TRISU-ZTC-03` (exposed secrets) cannot be waived: a leaked credential is rotated, not accepted. Scan-integrity findings (scan incomplete, outside-root symlink, waiver errors) cannot be waived.
 - **Residual risk:** a pull request can add its own waiver. Mitigations: CODEOWNERS on the waiver file (patch 0009) and, later, reading the waiver file from the base branch in CI (B-22).
-- **Open question for the maintainer:** is 365 days the right ceiling? 90 days is common for security exceptions.
+- **Ceiling decided:** 30 days, chosen by the maintainer on 13 Dec 2026 over 90 and 365. Trade-off: more renewal work, shorter exposure for each accepted risk.
