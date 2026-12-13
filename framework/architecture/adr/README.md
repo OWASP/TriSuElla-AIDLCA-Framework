@@ -32,3 +32,4 @@ A capability is never described above the status its evidence supports.
 | [ADR-0017](ADR-0017-standard-telemetry-formats.md) | Standard formats (SARIF, OCSF JSON events, CycloneDX) instead of SIEM/SOAR connectors | Approved | Tested (local patch 0014, not merged) |
 | [ADR-0018](ADR-0018-gate-policy-from-base-branch.md) | On pull requests, the gate policy (config and waivers) comes from the base branch | Proposed | Tested (local patch 0019, not merged) |
 | [ADR-0019](ADR-0019-model-pinning-in-ai-bom.md) | Every AI-BoM model is pinned to a fixed version (hosted) or a verified digest (self-hosted) | Proposed | Tested (local patch 0024, not merged) |
+| [ADR-0020](ADR-0020-template-and-rule-integrity.md) | Signed releases, checksum manifest, template lock file and drift report for assistant instructions | Proposed | Designed |
