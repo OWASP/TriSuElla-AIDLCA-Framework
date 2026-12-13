@@ -17,6 +17,7 @@ import json
 import re
 import ast
 import hashlib
+import uuid
 import fnmatch
 import urllib.request
 import urllib.parse
@@ -906,7 +907,7 @@ def scan_file_for_shadow_ai(fpath: Path, root_dir: Path, declared_assets: dict, 
     return findings
 
 
-def cmd_oss(root_dir: Path, target_dir: Path = None, sarif_file: str = None) -> int:
+def cmd_oss(root_dir: Path, target_dir: Path = None, sarif_file: str = None, ocsf_file: str = None) -> int:
     """Audits open source dependencies, lockfile hash pinning, licenses, and SBOM integrity."""
     search_path = target_dir or root_dir
     print(f"{Colors.BOLD}[*] Auditing Open Source Security (OSS) & Supply Chain in: {search_path}{Colors.RESET}")
@@ -1009,8 +1010,14 @@ def cmd_oss(root_dir: Path, target_dir: Path = None, sarif_file: str = None) -> 
                 "Missing required CycloneDX AI-BoM (ai-bom.json) in governance root"
             ))
 
+    governance_root = target_dir or root_dir
+    findings, waived = apply_waivers(findings, root_dir, governance_root)
+    _report_waived(waived)
+
     if sarif_file:
-        export_sarif(findings, sarif_file, root_dir)
+        export_sarif(findings, sarif_file, root_dir, waived=waived)
+    if ocsf_file:
+        export_ocsf(findings, ocsf_file, "oss", governance_root, waived=waived, sarif_file=sarif_file)
 
     if findings:
         print(f"\n{Colors.RED}{Colors.BOLD}🚨 OSS SUPPLY CHAIN BLOCKERS TRIGGERED ({len(findings)} findings):{Colors.RESET}")
@@ -1022,7 +1029,7 @@ def cmd_oss(root_dir: Path, target_dir: Path = None, sarif_file: str = None) -> 
     return 0
 
 
-def cmd_audit(root_dir: Path, target_dir: Path = None, sarif_file: str = None, extra_exclude=None) -> int:
+def cmd_audit(root_dir: Path, target_dir: Path = None, sarif_file: str = None, extra_exclude=None, ocsf_file: str = None) -> int:
     """Audits repository files for blocking security tags, Zero Trust Code violations, and exposed secrets."""
     search_path = target_dir or root_dir
     print(f"{Colors.BOLD}[*] Auditing for blocking security findings in: {search_path}{Colors.RESET}")
@@ -1092,6 +1099,8 @@ def cmd_audit(root_dir: Path, target_dir: Path = None, sarif_file: str = None, e
 
     if sarif_file:
         export_sarif(open_findings, sarif_file, root_dir, waived=waived)
+    if ocsf_file:
+        export_ocsf(open_findings, ocsf_file, "audit", governance_root, waived=waived, sarif_file=sarif_file)
 
     if open_findings:
         print(f"\n{Colors.RED}{Colors.BOLD}🚨 BLOCKING GATE TRIGGERED ({len(open_findings)} findings):{Colors.RESET}")
@@ -1104,7 +1113,7 @@ def cmd_audit(root_dir: Path, target_dir: Path = None, sarif_file: str = None, e
     return 0
 
 
-def cmd_shadow(root_dir: Path, target_dir: Path = None, sarif_file: str = None, extra_exclude=None) -> int:
+def cmd_shadow(root_dir: Path, target_dir: Path = None, sarif_file: str = None, extra_exclude=None, ocsf_file: str = None) -> int:
     """Comprehensive Shadow AI audit, model whitelisting, and Code-to-BOM reconciliation."""
     root_dir = find_framework_root(root_dir)
     search_path = target_dir or root_dir
@@ -1185,6 +1194,8 @@ def cmd_shadow(root_dir: Path, target_dir: Path = None, sarif_file: str = None, 
 
     if sarif_file:
         export_sarif(findings, sarif_file, root_dir, waived=waived)
+    if ocsf_file:
+        export_ocsf(findings, ocsf_file, "shadow", governance_root, waived=waived, sarif_file=sarif_file)
 
     if findings:
         print(f"\n{Colors.RED}{Colors.BOLD}🚨 SHADOW AI AUDIT BLOCKERS TRIGGERED ({len(findings)} findings):{Colors.RESET}")
@@ -1197,39 +1208,43 @@ def cmd_shadow(root_dir: Path, target_dir: Path = None, sarif_file: str = None, 
     return 0
 
 
+SARIF_RULES = [
+    {"id": "TRISU-ZTC-01", "name": "ExplicitBoundaryValidation", "shortDescription": {"text": "Validate all in-code boundaries and parameters independently."}},
+    {"id": "TRISU-ZTC-02", "name": "ScopedObjectAuthorization", "shortDescription": {"text": "Enforce tenancy and user scoping on every database and object query."}},
+    {"id": "TRISU-ZTC-03", "name": "ZeroAmbientCredentials", "shortDescription": {"text": "Prohibit static ambient credentials and long-lived private keys in source code."}},
+    {"id": "TRISU-ZTC-04", "name": "FailClosedExecution", "shortDescription": {"text": "Prohibit error suppression and fail-open exception handling."}},
+    {"id": "TRISU-ZTC-05", "name": "BannedInsecureDeserialization", "shortDescription": {"text": "Prohibit dynamic execution (eval/exec) and insecure deserialization (pickle)."}},
+    {"id": "TRISU-ZTC-06", "name": "InCodeAuditTelemetry", "shortDescription": {"text": "Emit structured tamper-evident audit events on all state transitions."}},
+    {"id": "TRISU-ZTC-07", "name": "UnsafeSubprocessExecution", "shortDescription": {"text": "Prohibit shell=True and unparameterized OS command invocations."}},
+    {"id": "TRISU-ZTC-08", "name": "AutonomousAgentToolConfinement", "shortDescription": {"text": "Enforce schema validation, HITL gating, and blast-radius bounds on agent tools."}},
+    {"id": "TRISU-OSS-01", "name": "DependencyLockfilePinning", "shortDescription": {"text": "Pin all dependencies to exact versions and cryptographic hashes."}},
+    {"id": "TRISU-OSS-02", "name": "VulnerabilityAdvisoryGating", "shortDescription": {"text": "Automate SCA scans and block on CVEs with CVSS >= 7.0."}},
+    {"id": "TRISU-OSS-03", "name": "LicenseGovernanceContamination", "shortDescription": {"text": "Audit open-source licenses and prohibit unauthorized copyleft licenses."}},
+    {"id": "TRISU-OSS-04", "name": "NamespaceTyposquattingDefense", "shortDescription": {"text": "Prevent dependency confusion and typosquatted package ingestion."}},
+    {"id": "TRISU-OSS-05", "name": "SoftwareBillOfMaterials", "shortDescription": {"text": "Generate machine-readable CycloneDX v1.6 SBOM and AI-BoM."}},
+    {"id": "TRISU-OSS-06", "name": "CryptographicBuildProvenance", "shortDescription": {"text": "Enforce SLSA Level 2+ cryptographic provenance attestations."}},
+    {"id": "TRISU-SHADOW-01", "name": "UndeclaredAIComponentDrift", "shortDescription": {"text": "Enforce strict Code-to-BOM reconciliation for all AI models, SDKs, and agents."}},
+    {"id": "TRISU-SHADOW-02", "name": "SanctionedModelWhitelisting", "shortDescription": {"text": "Verify models and suppliers against enterprise approved catalog."}},
+    {"id": "TRISU-SHADOW-03", "name": "DirectPublicEgressBypass", "shortDescription": {"text": "Prohibit direct public LLM vendor URLs; require Enterprise GenAI Gateway."}},
+    {"id": "TRISU-SHADOW-04", "name": "AIBOMAttestationIntegrity", "shortDescription": {"text": "Verify CycloneDX v1.6 AI-BoM governance properties, freshness, and approval tokens."}},
+    {"id": "TRISU-SHADOW-05", "name": "AutonomousAgentSandboxing", "shortDescription": {"text": "Confine autonomous agent loops and require Dual-Key HITL for tool execution."}},
+    {"id": "TRISU-SHADOW-06", "name": "UncataloguedVectorDatabaseIngestion", "shortDescription": {"text": "Catalog vector stores and training datasets as governed BoM data components."}},
+    {"id": "TRISU-DLIT-01", "name": "DatasetProvenanceAttestation", "shortDescription": {"text": "Enforce cryptographic lineage, source provenance, and licensing attestation for training and RAG data."}},
+    {"id": "TRISU-DLIT-02", "name": "ProductionDataAirGapDefense", "shortDescription": {"text": "Prohibit ingestion of unmasked production databases, PII/SPI, and customer records into non-production environments."}},
+    {"id": "TRISU-DLIT-03", "name": "VectorContextPreRetrievalACL", "shortDescription": {"text": "Mandate pre-retrieval authorization filters and document-level ACLs before vector embeddings are returned to context."}},
+    {"id": "TRISU-DLIT-04", "name": "DataQualityIntegrityProfiling", "shortDescription": {"text": "Automate data quality gatekeeping, anomaly detection, drift monitoring, and schema validation across pipelines."}},
+    {"id": "TRISU-DLIT-05", "name": "ModelDeletionRightToBeForgotten", "shortDescription": {"text": "Establish verifiable machine unlearning and data purging mechanisms for privacy compliance."}},
+    {"id": "TRISU-DLIT-06", "name": "DatasetDifferentialPrivacySanitization", "shortDescription": {"text": "Apply differential privacy, tokenization, or k-anonymity prior to embedding generation or fine-tuning."}},
+    {"id": "TRISU-DLIT-07", "name": "ConsentAttestationRevocation", "shortDescription": {"text": "Attest explicit lawful consent basis and lineage linkage for datasets ingested into AI pipelines."}},
+    {"id": "TRISU-DLIT-08", "name": "ContinuousVectorStorePoisoningDefense", "shortDescription": {"text": "Continuously audit vector database collections for adversarial corpus poisoning and unauthorized drift."}},
+    {"id": "TRISU-SEC-18", "name": "AISupplyChainModelLoading", "shortDescription": {"text": "Deny remote code execution at model load, require pinned model revisions and safe weight formats."}},
+]
+_RULE_NAMES = {r["id"]: r["name"] for r in SARIF_RULES}
+
+
 def export_sarif(findings: list, sarif_file: str, root_dir: Path, waived: list = None):
     """Generates OASIS SARIF v2.1.0 output for GitHub Advanced Security and CI/CD tools."""
-    rules_def = [
-        {"id": "TRISU-ZTC-01", "name": "ExplicitBoundaryValidation", "shortDescription": {"text": "Validate all in-code boundaries and parameters independently."}},
-        {"id": "TRISU-ZTC-02", "name": "ScopedObjectAuthorization", "shortDescription": {"text": "Enforce tenancy and user scoping on every database and object query."}},
-        {"id": "TRISU-ZTC-03", "name": "ZeroAmbientCredentials", "shortDescription": {"text": "Prohibit static ambient credentials and long-lived private keys in source code."}},
-        {"id": "TRISU-ZTC-04", "name": "FailClosedExecution", "shortDescription": {"text": "Prohibit error suppression and fail-open exception handling."}},
-        {"id": "TRISU-ZTC-05", "name": "BannedInsecureDeserialization", "shortDescription": {"text": "Prohibit dynamic execution (eval/exec) and insecure deserialization (pickle)."}},
-        {"id": "TRISU-ZTC-06", "name": "InCodeAuditTelemetry", "shortDescription": {"text": "Emit structured tamper-evident audit events on all state transitions."}},
-        {"id": "TRISU-ZTC-07", "name": "UnsafeSubprocessExecution", "shortDescription": {"text": "Prohibit shell=True and unparameterized OS command invocations."}},
-        {"id": "TRISU-ZTC-08", "name": "AutonomousAgentToolConfinement", "shortDescription": {"text": "Enforce schema validation, HITL gating, and blast-radius bounds on agent tools."}},
-        {"id": "TRISU-OSS-01", "name": "DependencyLockfilePinning", "shortDescription": {"text": "Pin all dependencies to exact versions and cryptographic hashes."}},
-        {"id": "TRISU-OSS-02", "name": "VulnerabilityAdvisoryGating", "shortDescription": {"text": "Automate SCA scans and block on CVEs with CVSS >= 7.0."}},
-        {"id": "TRISU-OSS-03", "name": "LicenseGovernanceContamination", "shortDescription": {"text": "Audit open-source licenses and prohibit unauthorized copyleft licenses."}},
-        {"id": "TRISU-OSS-04", "name": "NamespaceTyposquattingDefense", "shortDescription": {"text": "Prevent dependency confusion and typosquatted package ingestion."}},
-        {"id": "TRISU-OSS-05", "name": "SoftwareBillOfMaterials", "shortDescription": {"text": "Generate machine-readable CycloneDX v1.6 SBOM and AI-BoM."}},
-        {"id": "TRISU-OSS-06", "name": "CryptographicBuildProvenance", "shortDescription": {"text": "Enforce SLSA Level 2+ cryptographic provenance attestations."}},
-        {"id": "TRISU-SHADOW-01", "name": "UndeclaredAIComponentDrift", "shortDescription": {"text": "Enforce strict Code-to-BOM reconciliation for all AI models, SDKs, and agents."}},
-        {"id": "TRISU-SHADOW-02", "name": "SanctionedModelWhitelisting", "shortDescription": {"text": "Verify models and suppliers against enterprise approved catalog."}},
-        {"id": "TRISU-SHADOW-03", "name": "DirectPublicEgressBypass", "shortDescription": {"text": "Prohibit direct public LLM vendor URLs; require Enterprise GenAI Gateway."}},
-        {"id": "TRISU-SHADOW-04", "name": "AIBOMAttestationIntegrity", "shortDescription": {"text": "Verify CycloneDX v1.6 AI-BoM governance properties, freshness, and approval tokens."}},
-        {"id": "TRISU-SHADOW-05", "name": "AutonomousAgentSandboxing", "shortDescription": {"text": "Confine autonomous agent loops and require Dual-Key HITL for tool execution."}},
-        {"id": "TRISU-SHADOW-06", "name": "UncataloguedVectorDatabaseIngestion", "shortDescription": {"text": "Catalog vector stores and training datasets as governed BoM data components."}},
-        {"id": "TRISU-DLIT-01", "name": "DatasetProvenanceAttestation", "shortDescription": {"text": "Enforce cryptographic lineage, source provenance, and licensing attestation for training and RAG data."}},
-        {"id": "TRISU-DLIT-02", "name": "ProductionDataAirGapDefense", "shortDescription": {"text": "Prohibit ingestion of unmasked production databases, PII/SPI, and customer records into non-production environments."}},
-        {"id": "TRISU-DLIT-03", "name": "VectorContextPreRetrievalACL", "shortDescription": {"text": "Mandate pre-retrieval authorization filters and document-level ACLs before vector embeddings are returned to context."}},
-        {"id": "TRISU-DLIT-04", "name": "DataQualityIntegrityProfiling", "shortDescription": {"text": "Automate data quality gatekeeping, anomaly detection, drift monitoring, and schema validation across pipelines."}},
-        {"id": "TRISU-DLIT-05", "name": "ModelDeletionRightToBeForgotten", "shortDescription": {"text": "Establish verifiable machine unlearning and data purging mechanisms for privacy compliance."}},
-        {"id": "TRISU-DLIT-06", "name": "DatasetDifferentialPrivacySanitization", "shortDescription": {"text": "Apply differential privacy, tokenization, or k-anonymity prior to embedding generation or fine-tuning."}},
-        {"id": "TRISU-DLIT-07", "name": "ConsentAttestationRevocation", "shortDescription": {"text": "Attest explicit lawful consent basis and lineage linkage for datasets ingested into AI pipelines."}},
-        {"id": "TRISU-DLIT-08", "name": "ContinuousVectorStorePoisoningDefense", "shortDescription": {"text": "Continuously audit vector database collections for adversarial corpus poisoning and unauthorized drift."}},
-        {"id": "TRISU-SEC-18", "name": "AISupplyChainModelLoading", "shortDescription": {"text": "Deny remote code execution at model load, require pinned model revisions and safe weight formats."}},
-    ]
+    rules_def = SARIF_RULES
 
     sarif_data = {
         "$schema": "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/master/Schemata/sarif-schema-2.1.0.json",
@@ -1279,6 +1294,76 @@ def export_sarif(findings: list, sarif_file: str, root_dir: Path, waived: list =
     sarif_path = Path(sarif_file)
     sarif_path.write_text(json.dumps(sarif_data, indent=2), encoding="utf-8")
     print(f"\n{Colors.BLUE}[*] Exported SARIF report to: {sarif_path.resolve()}{Colors.RESET}")
+
+
+
+# --- OCSF export (ADR-0017) ---------------------------------------------------
+OCSF_VERSION = "1.10.0"
+_OCSF_SEVERITY = {"INFO": (1, "Informational"), "LOW": (2, "Low"), "MEDIUM": (3, "Medium"),
+                  "HIGH": (4, "High"), "CRITICAL": (5, "Critical")}
+
+
+def governance_digest(governance_root: Path) -> str:
+    """sha256 over the policy inputs of a run (config + waivers), so events name the policy version."""
+    h = hashlib.sha256()
+    for path in (locate(governance_root, "trisuella.config.yaml", CONFIG_REL), governance_root / WAIVERS_FILE):
+        h.update(path.name.encode())
+        h.update(path.read_bytes() if path.is_file() else b"<absent>")
+    return "sha256:" + h.hexdigest()
+
+
+def export_ocsf(findings: list, ocsf_file: str, command: str, governance_root: Path,
+                waived: list = None, sarif_file: str = None) -> None:
+    """Writes one OCSF Detection Finding (class 2004) per finding, as JSON Lines."""
+    now_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+    run_id = str(uuid.uuid4())
+    policy = governance_digest(governance_root)
+    rows = [(f, None) for f in findings] + list(waived or [])
+    with Path(ocsf_file).open("w", encoding="utf-8") as out:
+        for (src, lnum, sev, rule_id, desc), w in rows:
+            sev_id, sev_name = _OCSF_SEVERITY.get(sev, (99, "Other"))
+            path = src.replace("\\", "/")
+            key = f"{rule_id}|{path}|{lnum}|{desc}".encode()
+            event = {
+                "activity_id": 1, "activity_name": "Create",
+                "category_uid": 2, "category_name": "Findings",
+                "class_uid": 2004, "class_name": "Detection Finding",
+                "type_uid": 200401, "type_name": "Detection Finding: Create",
+                "severity_id": sev_id, "severity": sev if sev_id == 99 else sev_name,
+                "time": now_ms,
+                "message": desc,
+                "status_id": 3 if w else 1, "status": "Suppressed" if w else "New",
+                "is_alert": not w,
+                "metadata": {
+                    "version": OCSF_VERSION,
+                    "product": {"name": "TriSuElla-AIDLCA Policy Gate Validator",
+                                "vendor_name": "OWASP TriSuElla", "version": VERSION},
+                    "correlation_uid": run_id,
+                    "labels": [f"trisuella:command={command}", f"trisuella:policy_version={policy}"],
+                },
+                "finding_info": {
+                    "uid": hashlib.sha256(key).hexdigest()[:32],
+                    "title": desc,
+                    "created_time": now_ms,
+                    "types": [command],
+                    "analytic": {"type_id": 1, "type": "Rule", "uid": rule_id,
+                                 "name": _RULE_NAMES.get(rule_id, rule_id)},
+                },
+                "vulnerabilities": [{
+                    "title": desc,
+                    "affected_code": [{"file": {"name": Path(path).name, "path": path, "type_id": 1},
+                                       "start_line": lnum}],
+                }],
+                "unmapped": {"trisuella": {
+                    "rule_id": rule_id, "severity": sev, "policy_version": policy,
+                    "evidence_ref": str(Path(sarif_file).name) if sarif_file else f"run:{run_id}",
+                }},
+            }
+            if w:
+                event["comment"] = (f"Waived: {w['reason']} (approved by {w['approved_by']}, "
+                                    f"expires {w['expires']}" + (f", {w['ticket']}" if w.get("ticket") else "") + ")")
+            out.write(json.dumps(event, sort_keys=True) + "\n")
+    print(f"{Colors.BLUE}[*] Exported {len(rows)} OCSF Detection Finding event(s) to: {Path(ocsf_file).resolve()}{Colors.RESET}")
 
 
 def cmd_init(target_dir: Path, framework_dir: Path = None, force: bool = False) -> int:
@@ -1694,6 +1779,9 @@ def main():
     map_parser.add_argument("--output", default=None, help="Write the map to this path instead")
     map_parser.add_argument("--check", action="store_true", help="Exit 1 if the committed map is stale")
 
+    for _p in (audit_parser, shadow_parser, oss_parser):
+        _p.add_argument("--ocsf", default=None, metavar="FILE",
+                        help="File path to write OCSF 1.10 Detection Finding events (JSON Lines)")
     for _p in (audit_parser, shadow_parser):
         _p.add_argument("--exclude-dir", action="append", default=[], metavar="NAME",
                         help="Additional directory name to skip (repeatable). 'tests' is scanned by default.")
@@ -1706,15 +1794,15 @@ def main():
     elif args.command == "audit":
         chosen_dir = args.dir or args.path
         target = resolve_target_dir(chosen_dir)
-        sys.exit(cmd_audit(find_framework_root(), target_dir=target, sarif_file=args.sarif, extra_exclude=args.exclude_dir))
+        sys.exit(cmd_audit(find_framework_root(), target_dir=target, sarif_file=args.sarif, extra_exclude=args.exclude_dir, ocsf_file=args.ocsf))
     elif args.command == "shadow":
         chosen_dir = args.dir or args.path
         target = resolve_target_dir(chosen_dir)
-        sys.exit(cmd_shadow(find_framework_root(), target_dir=target, sarif_file=args.sarif, extra_exclude=args.exclude_dir))
+        sys.exit(cmd_shadow(find_framework_root(), target_dir=target, sarif_file=args.sarif, extra_exclude=args.exclude_dir, ocsf_file=args.ocsf))
     elif args.command == "oss":
         chosen_dir = args.dir or args.path
         target = resolve_target_dir(chosen_dir)
-        sys.exit(cmd_oss(find_framework_root(), target_dir=target, sarif_file=args.sarif))
+        sys.exit(cmd_oss(find_framework_root(), target_dir=target, sarif_file=args.sarif, ocsf_file=args.ocsf))
     elif args.command == "init":
         chosen_target = args.target or args.target_pos or "."
         fw_dir = Path(args.framework_dir) if args.framework_dir else find_framework_root()

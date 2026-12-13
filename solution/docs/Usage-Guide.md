@@ -170,6 +170,17 @@ To accept a finding for a limited time, add `trisuella.waivers.json` at the root
 - A file that is not valid JSON, or has an entry missing a required field, is rejected whole and the gate fails.
 - Protect the file with CODEOWNERS, because it can turn findings off.
 
+#### OCSF events for your SIEM or data lake
+`audit`, `shadow` and `oss` accept `--ocsf <file>` and write one [OCSF](https://schema.ocsf.io) 1.10.0 Detection Finding event (class 2004) per finding, one JSON object per line:
+```bash
+trisu audit --target . --sarif trisuella-audit.sarif --ocsf trisuella-audit.ocsf.jsonl
+```
+- Each event carries the rule ID (`finding_info.analytic.uid`), severity, file and line, and a run ID (`metadata.correlation_uid`).
+- `unmapped.trisuella.policy_version` is a sha256 over the scanned repo's `trisuella.config.yaml` and `trisuella.waivers.json`, so you can tell which policy produced a finding.
+- Waived findings are sent with `status_id` 3 (Suppressed) and the waiver in `comment`.
+- Secrets are redacted, exactly as in SARIF.
+- TriSuElla ships no SIEM connectors (ADR-0017): point your SIEM's OCSF or JSON Lines ingestion at the file.
+
 ---
 
 ## 🎯 4 Integration Patterns by Use Case

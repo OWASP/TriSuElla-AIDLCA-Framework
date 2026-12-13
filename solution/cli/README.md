@@ -23,6 +23,7 @@ Status uses the project's ADR vocabulary: Proposed, Designed, Approved, In devel
 | **`trisu matrix`** | Prints the layer and engine crosswalk | **Implemented** |
 | **`trisu init`** | Scaffolds IDE rules, config, a pinned pre-commit hook and CI gate; refuses to overwrite without `--force` | **Tested** |
 | **SARIF 2.1.0 export** | Findings and waived (suppressed) findings | **Tested** |
+| **OCSF 1.10.0 export (`--ocsf`)** | One Detection Finding event per finding, JSON Lines, with run ID and policy version; checked against the schema's required attributes in tests, not a full schema validator | **Tested** |
 
 ---
 

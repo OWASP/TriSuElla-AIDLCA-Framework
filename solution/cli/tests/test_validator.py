@@ -249,6 +249,86 @@ class WaiverTests(unittest.TestCase):
             self.assertIn("WAIVED", out)
 
 
+# Required attributes for OCSF 1.10.0 Detection Finding (class 2004), taken from
+# ocsf-schema v1.10.0: base_event, finding, finding_info, metadata, analytic, file.
+OCSF_REQUIRED = ("activity_id", "category_uid", "class_uid", "metadata", "severity_id", "time",
+                 "type_uid", "finding_info")
+OCSF_SEVERITY_IDS = {0, 1, 2, 3, 4, 5, 6, 99}
+
+
+def read_ocsf(path):
+    return [json.loads(line) for line in Path(path).read_text(encoding="utf-8").splitlines() if line.strip()]
+
+
+class OcsfTests(unittest.TestCase):
+    """ADR-0017: findings as standard OCSF Detection Finding events."""
+
+    def assertValidEvent(self, e):
+        for key in OCSF_REQUIRED:
+            self.assertIn(key, e)
+        self.assertEqual((e["category_uid"], e["class_uid"]), (2, 2004))
+        self.assertEqual(e["type_uid"], e["class_uid"] * 100 + e["activity_id"])
+        self.assertIn(e["severity_id"], OCSF_SEVERITY_IDS)
+        self.assertIsInstance(e["time"], int)
+        self.assertEqual(e["metadata"]["version"], "1.10.0")
+        self.assertIn("name", e["metadata"]["product"])
+        self.assertTrue(e["finding_info"]["uid"])
+        self.assertEqual(e["finding_info"]["analytic"]["type_id"], 1)
+        code = e["vulnerabilities"][0]["affected_code"][0]
+        self.assertTrue(code["file"]["name"])
+        self.assertEqual(code["file"]["type_id"], 1)
+        t = e["unmapped"]["trisuella"]
+        for key in ("rule_id", "severity", "policy_version", "evidence_ref"):
+            self.assertTrue(t[key], key)
+        self.assertTrue(t["policy_version"].startswith("sha256:"))
+
+    def test_audit_writes_valid_detection_findings(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            place(tmp, "shell_true.py.txt", "src/bad.py")
+            place(tmp, "aws_key.py.txt", "src/key.py")
+            ocsf = Path(tmp) / "out" / "events.jsonl"
+            ocsf.parent.mkdir()
+            code, out = run("audit", "--target", tmp, "--ocsf", str(ocsf))
+            self.assertEqual(code, 1, out)
+            events = read_ocsf(ocsf)
+            self.assertGreaterEqual(len(events), 2)
+            for e in events:
+                self.assertValidEvent(e)
+            rules = {e["finding_info"]["analytic"]["uid"] for e in events}
+            self.assertTrue({"TRISU-ZTC-07", "TRISU-ZTC-03"} <= rules)
+            self.assertEqual(len({e["metadata"]["correlation_uid"] for e in events}), 1)
+            self.assertNotIn(AWS_KEY, ocsf.read_text(encoding="utf-8"))
+
+    def test_waived_finding_is_a_suppressed_event(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            place(tmp, "shell_true.py.txt", "src/bad.py")
+            write_waivers(tmp, waiver())
+            ocsf = Path(tmp) / "out" / "events.jsonl"
+            ocsf.parent.mkdir()
+            code, out = run("audit", "--target", tmp, "--ocsf", str(ocsf))
+            self.assertEqual(code, 0, out)
+            events = read_ocsf(ocsf)
+            self.assertEqual(len(events), 1)
+            self.assertValidEvent(events[0])
+            self.assertEqual(events[0]["status_id"], 3)
+            self.assertIn("security-lead", events[0]["comment"])
+
+    def test_policy_version_changes_with_the_waiver_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            before = tv.governance_digest(Path(tmp))
+            write_waivers(tmp, waiver())
+            self.assertNotEqual(before, tv.governance_digest(Path(tmp)))
+
+    def test_shadow_and_oss_accept_ocsf(self):
+        for command in ("shadow", "oss"):
+            with self.subTest(command=command), tempfile.TemporaryDirectory() as tmp:
+                ocsf = Path(tmp) / "out" / "events.jsonl"
+                ocsf.parent.mkdir()
+                run(command, "--target", tmp, "--ocsf", str(ocsf))
+                for e in read_ocsf(ocsf):
+                    self.assertValidEvent(e)
+
+
 class InitTests(unittest.TestCase):
     """Threat model TM-06/TM-07: init must not clobber files, and its hooks must run."""
 

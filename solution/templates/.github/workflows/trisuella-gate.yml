@@ -44,17 +44,17 @@ jobs:
 
       - name: Audit for Blocking [CRITICAL]/[HIGH] Findings & Generate SARIF
         run: |
-          python .trisuella/solution/cli/trisu_validator.py audit --target . --exclude-dir .trisuella --sarif trisuella-audit.sarif
+          python .trisuella/solution/cli/trisu_validator.py audit --target . --exclude-dir .trisuella --sarif trisuella-audit.sarif --ocsf trisuella-audit.ocsf.jsonl
 
       - name: Audit Shadow AI & AI-BoM Reconciliation (TRISU-SHADOW)
         if: always()
         run: |
-          python .trisuella/solution/cli/trisu_validator.py shadow --target . --exclude-dir .trisuella --sarif trisuella-shadow.sarif
+          python .trisuella/solution/cli/trisu_validator.py shadow --target . --exclude-dir .trisuella --sarif trisuella-shadow.sarif --ocsf trisuella-shadow.ocsf.jsonl
 
       - name: Audit Open Source Security & Supply Chain (TRISU-OSS)
         if: always()
         run: |
-          python .trisuella/solution/cli/trisu_validator.py oss --target . --sarif trisuella-oss.sarif
+          python .trisuella/solution/cli/trisu_validator.py oss --target . --sarif trisuella-oss.sarif --ocsf trisuella-oss.ocsf.jsonl
 
       - name: Upload Security SARIF Report to GitHub Code Scanning
         uses: github/codeql-action/upload-sarif@bd1677e6543e453c6fa94c1e3b3227af5a7d69d6 # v3
@@ -89,3 +89,4 @@ jobs:
             trisuella-audit.sarif
             trisuella-oss.sarif
             trisuella-shadow.sarif
+            trisuella-*.ocsf.jsonl
