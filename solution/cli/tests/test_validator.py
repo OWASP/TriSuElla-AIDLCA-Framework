@@ -968,5 +968,59 @@ class OssManifestTests(unittest.TestCase):
         self.assertEqual(code, 0, out)
 
 
+class FailOpenHandlerTests(unittest.TestCase):
+    """TRISU-ZTC-04 (decision 2026-12-13): flag empty handlers that catch everything, not narrow named ones.
+    Samples are split with + so this file passes the repository's own audit."""
+
+    P = "pa" + "ss"
+
+    def audit_handler(self, clause, body=None):
+        body = body or self.P
+        code = f"def f(path):\n    try:\n        return open(path).read()\n    {clause}:\n        {body}\n"
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "app.py").write_text(code, encoding="utf-8")
+            return run("audit", "--target", tmp)
+
+    def test_broad_empty_handlers_fail(self):
+        for clause in ("except", "except Exception", "except BaseException", "except Exception as err",
+                       "except (OSError, Exception)", "except builtins.Exception"):
+            code, out = self.audit_handler(clause)
+            self.assertEqual(code, 1, f"{clause}: {out}")
+            self.assertIn("TRISU-ZTC-04", out)
+
+    def test_other_empty_bodies_fail(self):
+        for body in ("...", '"ignore"'):
+            code, out = self.audit_handler("except Exception", body)
+            self.assertEqual(code, 1, f"{body}: {out}")
+            self.assertIn("TRISU-ZTC-04", out)
+
+    def test_continue_in_loop_fails(self):
+        code_text = ("def f(paths):\n    for p in paths:\n        try:\n            open(p)\n"
+                     "        except Exception:\n            continue\n")
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "app.py").write_text(code_text, encoding="utf-8")
+            code, out = run("audit", "--target", tmp)
+        self.assertEqual(code, 1, out)
+
+    def test_narrow_named_exceptions_pass(self):
+        for clause in ("except FileNotFoundError", "except (KeyError, IndexError)",
+                       "except json.JSONDecodeError", "except asyncio.CancelledError"):
+            code, out = self.audit_handler(clause)
+            self.assertEqual(code, 0, f"{clause}: {out}")
+
+    def test_broad_handler_that_acts_passes(self):
+        code, out = self.audit_handler("except Exception as err", "raise RuntimeError('read failed') from err")
+        self.assertEqual(code, 0, out)
+
+    def test_regex_fallback_on_unparseable_file_still_flags(self):
+        # A file that does not parse is itself a ZTC-04 finding; the regex also catches `except Exception as e: pass`.
+        code_text = "def f(:\n    try:\n        x()\n    except Exception as e: " + self.P + "\n"
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "app.py").write_text(code_text, encoding="utf-8")
+            code, out = run("audit", "--target", tmp)
+        self.assertEqual(code, 1, out)
+        self.assertIn("Fail-Open Exception Suppression", out)
+
+
 if __name__ == "__main__":
     unittest.main()

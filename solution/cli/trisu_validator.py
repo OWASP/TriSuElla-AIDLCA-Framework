@@ -544,11 +544,40 @@ class ASTSecurityScanner(ast.NodeVisitor):
         self.rel_path = rel_path
         self.findings = []
 
+    # TRISU-ZTC-04 (maintainer decision 2026-12-13): an empty handler is fail-open when it
+    # catches everything (bare except, Exception, BaseException). A narrow, named exception
+    # such as FileNotFoundError is an expected case and is not reported.
+    _BROAD_EXCEPTIONS = {"Exception", "BaseException"}
+
+    @classmethod
+    def _is_broad_handler(cls, exc_type) -> bool:
+        if exc_type is None:
+            return True
+        if isinstance(exc_type, ast.Tuple):
+            return any(cls._is_broad_handler(e) for e in exc_type.elts)
+        if isinstance(exc_type, ast.Name):
+            return exc_type.id in cls._BROAD_EXCEPTIONS
+        if isinstance(exc_type, ast.Attribute):
+            return (exc_type.attr in cls._BROAD_EXCEPTIONS and isinstance(exc_type.value, ast.Name)
+                    and exc_type.value.id in ("builtins", "__builtins__"))
+        return False
+
+    @staticmethod
+    def _is_empty_body(body) -> bool:
+        """Only pass, `...`, continue or a bare string: the error is dropped."""
+        for stmt in body:
+            if isinstance(stmt, (ast.Pass, ast.Continue)):
+                continue
+            if isinstance(stmt, ast.Expr) and isinstance(stmt.value, ast.Constant) and (
+                    stmt.value.value is Ellipsis or isinstance(stmt.value.value, str)):
+                continue
+            return False
+        return True
+
     def visit_Try(self, node):
-        # TRISU-ZTC-04: Deterministic Fail-Closed (Catch and Pass without re-raise)
         for handler in node.handlers:
-            if len(handler.body) == 1 and isinstance(handler.body[0], ast.Pass):
-                exc_name = getattr(handler.type, "id", "Exception") if handler.type else "All"
+            if self._is_broad_handler(handler.type) and self._is_empty_body(handler.body):
+                exc_name = ast.unparse(handler.type) if handler.type is not None else "All"
                 self.findings.append((
                     self.rel_path,
                     handler.lineno,
@@ -557,6 +586,8 @@ class ASTSecurityScanner(ast.NodeVisitor):
                     f"Fail-Open Naked Exception Suppression (except {exc_name}: pass)"
                 ))
         self.generic_visit(node)
+
+    visit_TryStar = visit_Try  # except* (Python 3.11+)
 
     def visit_Dict(self, node):
         # TRISU-SEC-18: {"trust_remote_code": True} passed on as **kwargs or a config dict
@@ -763,7 +794,7 @@ def scan_file_for_ztc(fpath: Path, root_dir: Path) -> list:
         (re.compile(r"""\bverify\s*=\s*False\b"""), "HIGH", "TRISU-ZTC-01", "Insecure TLS Verification Bypass (verify=False)"),
         
         # TRISU-ZTC-04: Deterministic Fail-Closed (Regex fallback)
-        (re.compile(r"""\bexcept\s*(?:Exception)?\s*:\s*pass\b"""), "HIGH", "TRISU-ZTC-04", "Fail-Open Exception Suppression (except: pass)"),
+        (re.compile(r"""\bexcept\s*(?:(?:Base)?Exception(?:\s+as\s+\w+)?)?\s*:\s*pass\b"""), "HIGH", "TRISU-ZTC-04", "Fail-Open Exception Suppression (except: pass)"),
         
         # TRISU-ZTC-05: Insecure Dynamic Execution & Deserialization
         # (?<![.\w]): a method named exec, such as JavaScript's RegExp.prototype.exec, is not eval/exec.

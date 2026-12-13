@@ -55,7 +55,7 @@ Libraries published to PyPI often do not commit a lockfile on purpose. TRISU-OSS
 - **One finding per import:** a repository with no AI-BoM gets one SHADOW-01 and one SHADOW-02 finding per file that imports an AI library (openai-agents-python: 635 SHADOW-01 findings from 87 distinct messages). Grouping by library would make a first run readable.
 - **`audit` repeats `shadow`:** both report SHADOW-01/02/03 for the same lines, so CI shows each twice.
 - **Tests and examples:** 137 of 159 SHADOW-03 and 131 of 244 ZTC-05 findings (before the fix) were in `tests/` or `examples/`. Excluding them by default would hide real code, so the recommendation is a documented `--exclude-dir tests` option with a waiver, not a default.
-- **TRISU-ZTC-04 scope:** `except FileNotFoundError: pass` is reported like `except Exception: pass`. Narrowing the rule to broad handlers would cut noise but weakens a control, so it is left for the maintainer to decide.
+- **TRISU-ZTC-04 scope (decided, patch 0029):** `except FileNotFoundError: pass` was reported like `except Exception: pass`. The maintainer chose to narrow the rule to catch-all handlers. Across the six repos ZTC-04 went from 237 to 135 findings: 106 narrow handlers dropped, and 4 newly found where a catch-all handler holds only `...` or `continue`. A spot check of the remaining findings showed `except Exception: pass` and `except BaseException: pass` in library code.
 
 ## Reproduce
 ```sh

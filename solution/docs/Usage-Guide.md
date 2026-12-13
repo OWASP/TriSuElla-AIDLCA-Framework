@@ -220,7 +220,7 @@ Most MCP setup guides show `npx -y <package>` with no version, so expect these f
 - The workflow template stops the gate job after 15 minutes, so a hung scan fails instead of passing.
 
 #### How code findings are matched
-- Python files are read as code. `eval`, `exec`, `pickle`, `os.system`, `trust_remote_code` and `except ...: pass` are reported only where they are real calls or handlers, not text inside strings or docstrings. Methods that happen to be named `exec` (for example `session.exec`) are not reported.
+- Python files are read as code. `eval`, `exec`, `pickle`, `os.system`, `trust_remote_code` and empty catch-all handlers (`except Exception: pass`) are reported only where they are real calls or handlers, not text inside strings or docstrings. Methods that happen to be named `exec` (for example `session.exec`) are not reported.
 - `shell=True` is reported on any call, whatever the function is called.
 - A Python file that does not parse falls back to the line patterns, so nothing goes unchecked.
 - JavaScript and TypeScript use line patterns: `eval(`, `new Function(` and `child_process.exec(` are reported; `RegExp.exec` is not.
@@ -354,6 +354,8 @@ def check_permission(user_id, resource) -> bool:
         audit_logger.critical("Authorization engine unreachable: %s", exc)
         return False # Mandatory DENY on failure
 ```
+
+What `trisu audit` reports for TRISU-ZTC-04 today: a handler that catches everything (bare `except`, `except Exception`, `except BaseException`, or a tuple holding one of them) and then drops the error, with a body of only `pass`, `...`, `continue` or a string. A handler for a narrow, named exception, such as `except FileNotFoundError: pass`, is treated as an expected case and is not reported (maintainer decision, 13 Dec 2026). The `return True` case above is not detected statically yet; it stays a review item.
 
 #### Pattern 4: Safe Process Execution vs Shell Injection (TRISU-ZTC-07)
 ```python
