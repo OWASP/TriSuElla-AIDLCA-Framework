@@ -462,6 +462,16 @@ class ScanLimitTests(unittest.TestCase):
             self.assertNotIn(AWS_KEY, out)
 
 
+class UiPrivacyTests(unittest.TestCase):
+    """Threat model TM-13: the local UI makes no third-party requests."""
+
+    def test_ui_loads_nothing_from_other_sites(self):
+        html = (HERE.parent.parent / "ui" / "index.html").read_text(encoding="utf-8")
+        self.assertIsNone(re.search(r"""(?:src|href)\s*=\s*["']?(?:https?:)?//""", html))
+        self.assertNotIn("@import", html)
+        self.assertIn("connect-src 'none'", html)
+
+
 class InitTests(unittest.TestCase):
     """Threat model TM-06/TM-07: init must not clobber files, and its hooks must run."""
 
