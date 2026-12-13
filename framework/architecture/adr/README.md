@@ -28,3 +28,4 @@ A capability is never described above the status its evidence supports.
 | [ADR-0013](ADR-0013-policy-decision-point.md) | Executable policy decision point for v4.0 | Proposed | - |
 | [ADR-0014](ADR-0014-agentic-security-runtime.md) | Agentic security runtime as tested slices mapped to ASI01–ASI10 | Proposed | - |
 | [ADR-0015](ADR-0015-continuous-assurance-evidence.md) | Continuous assurance through signed evidence bundles | Proposed | - |
+| [ADR-0016](ADR-0016-lifecycle-phase-mapping.md) | Six AIDLCA phases mapped onto Inception/Construction/Operations | Approved | Designed |

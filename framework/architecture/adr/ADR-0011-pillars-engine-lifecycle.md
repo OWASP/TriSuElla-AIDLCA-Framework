@@ -10,7 +10,7 @@ The repo defines the model inconsistently: SISU is "Execution & Intelligence" in
 2. The pillars are not replaced or renamed. The engine is how the pillars are operated, not an alternative to them.
 3. One canonical definitions file (`framework/architecture/model.md`); every other file links to it instead of restating definitions.
 4. One AIDLCA expansion, chosen by the maintainer.
-5. Lifecycle model: open decision D8 (six phases; three stages; or six phases mapped onto the three stages). Every rule gets a lifecycle tag once D8 is settled.
+5. Lifecycle model: the six AIDLCA phases mapped onto the three stage folders (ADR-0016, Approved). Every rule gets a phase tag.
 
 ## Alternatives
 - Leave per-file definitions: rejected, readers already see three versions.
