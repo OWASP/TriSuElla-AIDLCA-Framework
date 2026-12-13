@@ -22,11 +22,11 @@ A capability is never described above the status its evidence supports.
 | [ADR-0007](ADR-0007-high-risk-model-loading.md) | Default-deny policy for high-risk model loading (`trust_remote_code`, pickle weights) | Proposed | - |
 | [ADR-0008](ADR-0008-agentic-threat-taxonomy.md) | Anchor agentic threats on OWASP Top 10 for Agentic Applications 2026 + MITRE ATLAS | Proposed | - |
 | [ADR-0009](ADR-0009-machine-readable-rulebook.md) | Machine-readable rule registry as the single source of truth | Proposed | - |
-| [ADR-0010](ADR-0010-fail-closed-scanner.md) | Scanner fails closed on unreadable input; time-boxed waivers | Proposed | - |
+| [ADR-0010](ADR-0010-fail-closed-scanner.md) | Scanner fails closed on unreadable input; time-boxed waivers | Proposed | Tested (local patches 0004, 0011, not merged) |
 | [ADR-0011](ADR-0011-pillars-engine-lifecycle.md) | Pillars SISU/TILLIT/DUGNAD under AIDLCA; TRI-SU-ELLA as the operational engine; one canonical model file | Proposed | - |
 | [ADR-0012](ADR-0012-honest-enforcement-coverage.md) | Coverage counts only rules with detection code and a test | Proposed | - |
 | [ADR-0013](ADR-0013-policy-decision-point.md) | Executable policy decision point for v4.0 | Proposed | - |
 | [ADR-0014](ADR-0014-agentic-security-runtime.md) | Agentic security runtime as tested slices mapped to ASI01–ASI10 | Proposed | - |
 | [ADR-0015](ADR-0015-continuous-assurance-evidence.md) | Continuous assurance through signed evidence bundles | Proposed | - |
 | [ADR-0016](ADR-0016-lifecycle-phase-mapping.md) | Six AIDLCA phases mapped onto Inception/Construction/Operations | Approved | Designed |
-| [ADR-0017](ADR-0017-standard-telemetry-formats.md) | Standard formats (SARIF, OCSF JSON events, CycloneDX) instead of SIEM/SOAR connectors | Approved | Designed |
+| [ADR-0017](ADR-0017-standard-telemetry-formats.md) | Standard formats (SARIF, OCSF JSON events, CycloneDX) instead of SIEM/SOAR connectors | Approved | Tested (local patch 0014, not merged) |
