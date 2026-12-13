@@ -63,6 +63,16 @@ def locate(base: Path, *rels: str) -> Path:
     return base / rels[0]
 
 
+SCAN_SUFFIXES = (".py", ".js", ".ts", ".go", ".java", ".json", ".yaml", ".yml",
+                 ".toml", ".ini", ".cfg", ".tf", ".sh", ".ipynb", ".env")
+SCAN_NAMES = ("Dockerfile",)
+
+
+def is_scannable(fname: str) -> bool:
+    """Source, config and env files the scanner reads (includes .env.* variants such as .env.local)."""
+    return fname.endswith(SCAN_SUFFIXES) or fname.startswith(".env") or fname in SCAN_NAMES
+
+
 def is_self_or_data_file(fpath: Path) -> bool:
     """Skip the validator itself (by real path, not by name) and governance data files."""
     try:
@@ -225,9 +235,11 @@ def load_trisuella_config(root_dir: Path) -> dict:
     # Try PyYAML if installed, otherwise fallback to stdlib indentation parser
     try:
         import yaml
+    except ImportError:
+        yaml = None
+    if yaml is not None:
+        # Malformed YAML raises: a broken policy file must not silently fall back (fail-closed).
         return yaml.safe_load(cfg_file.read_text(encoding="utf-8")) or {}
-    except Exception:
-        pass
 
     config = {}
     current_sec = None
@@ -315,6 +327,23 @@ def get_declared_ai_assets(root_dir: Path) -> dict:
     return declared
 
 
+HF_HUB_LOADERS = ("from_pretrained", "snapshot_download", "hf_hub_download")
+_HUB_REPO_ID = re.compile(r"^[A-Za-z0-9][\w.\-]*/[\w.\-]+$")
+
+
+def _looks_like_hub_repo_id(node) -> bool:
+    """True when the call names a remote hub repo ("owner/name") as a string literal.
+    Local paths ("./x", "/x", "x\\y") and variables are not flagged."""
+    candidates = list(node.args[:1]) + [kw.value for kw in node.keywords
+                                        if kw.arg in ("pretrained_model_name_or_path", "repo_id")]
+    for arg in candidates:
+        if isinstance(arg, ast.Constant) and isinstance(arg.value, str):
+            v = arg.value
+            if not v.startswith((".", "/", "~")) and _HUB_REPO_ID.match(v):
+                return True
+    return False
+
+
 class ASTSecurityScanner(ast.NodeVisitor):
     """Hybrid AST parser detecting Zero Trust Code violations in Python source."""
     def __init__(self, filename: str, rel_path: str):
@@ -356,14 +385,27 @@ class ASTSecurityScanner(ast.NodeVisitor):
             # check for pickle.loads or yaml.load without SafeLoader
             if isinstance(node.func, ast.Attribute) and isinstance(node.func.value, ast.Name):
                 module_name = node.func.value.id
-                if module_name == "pickle":
+                if module_name in ("pickle", "joblib", "dill", "cloudpickle"):
                     self.findings.append((
                         self.rel_path,
                         node.lineno,
                         "CRITICAL",
                         "TRISU-ZTC-05",
-                        "Insecure Object Deserialization (pickle.load/loads)"
+                        f"Insecure Object Deserialization ({module_name}.{func_name})"
                     ))
+                elif module_name == "torch" and func_name == "load":
+                    weights_only = any(
+                        kw.arg == "weights_only" and isinstance(kw.value, ast.Constant) and kw.value.value is True
+                        for kw in node.keywords
+                    )
+                    if not weights_only:
+                        self.findings.append((
+                            self.rel_path,
+                            node.lineno,
+                            "CRITICAL",
+                            "TRISU-ZTC-05",
+                            "Unsafe Model Deserialization (torch.load without weights_only=True)"
+                        ))
                 elif module_name in ("yaml", "ruamel"):
                     # Check if safe loader used
                     is_safe = False
@@ -379,6 +421,28 @@ class ASTSecurityScanner(ast.NodeVisitor):
                             "TRISU-ZTC-05",
                             "Unsafe YAML Deserialization (missing SafeLoader)"
                         ))
+
+        # TRISU-SEC-18: AI supply chain - high-risk model loading (ADR-0007)
+        for kw in node.keywords:
+            if kw.arg == "trust_remote_code" and not (
+                isinstance(kw.value, ast.Constant) and kw.value.value is False
+            ):
+                self.findings.append((
+                    self.rel_path,
+                    node.lineno,
+                    "CRITICAL",
+                    "TRISU-SEC-18",
+                    "Remote Code Execution at Model Load (trust_remote_code is not False)"
+                ))
+        if func_name in HF_HUB_LOADERS and _looks_like_hub_repo_id(node):
+            if not any(kw.arg == "revision" for kw in node.keywords):
+                self.findings.append((
+                    self.rel_path,
+                    node.lineno,
+                    "HIGH",
+                    "TRISU-SEC-18",
+                    f"Unpinned Hub Model Revision ({func_name} without revision=<commit SHA>)"
+                ))
 
         # TRISU-ZTC-07: Unsafe Shell Execution
         if func_name in ("run", "Popen", "call", "check_call", "check_output"):
@@ -422,6 +486,13 @@ class ASTSecurityScanner(ast.NodeVisitor):
         self.generic_visit(node)
 
 
+def _scan_incomplete(rel_path: str, err: Exception) -> tuple:
+    """A file the scanner cannot read or parse is a blocking finding, never a silent skip (ADR-0010)."""
+    line = getattr(err, "lineno", None) or 1
+    return (rel_path, line, "HIGH", "TRISU-ZTC-04",
+            f"Scan incomplete (fail-closed): {type(err).__name__}: {str(err)[:80]}")
+
+
 def scan_file_for_ztc(fpath: Path, root_dir: Path) -> list:
     """Scans a file using hybrid AST and static regex patterns for ZTC and Data Literacy rules."""
     findings = []
@@ -435,8 +506,8 @@ def scan_file_for_ztc(fpath: Path, root_dir: Path) -> list:
             scanner = ASTSecurityScanner(fpath.name, rel_path)
             scanner.visit(tree)
             findings.extend(scanner.findings)
-        except Exception:
-            pass
+        except (SyntaxError, ValueError, OSError, RecursionError) as err:
+            findings.append(_scan_incomplete(rel_path, err))
 
     # 2. Universal Static Regex Patterns
     ztc_patterns = [
@@ -458,6 +529,10 @@ def scan_file_for_ztc(fpath: Path, root_dir: Path) -> list:
         (re.compile(r"""\b(?:eval|exec)\s*\(\s*(?!['"][^'"]*['"]\s*\))(?:[A-Za-z0-9_]|request|params)"""), "CRITICAL", "TRISU-ZTC-05", "Insecure Dynamic Execution Sink (eval/exec)"),
         (re.compile(r"""pickle\.loads?\s*\("""), "CRITICAL", "TRISU-ZTC-05", "Insecure Object Deserialization (pickle)"),
         
+        # TRISU-SEC-18: Remote code execution at model load in configs, CLIs and other languages
+        (re.compile(r"""\btrust[_-]remote[_-]code["']?\s*[:=]\s*["']?(?:true|1|yes)\b""", re.IGNORECASE), "CRITICAL", "TRISU-SEC-18", "Remote Code Execution at Model Load (trust_remote_code enabled)"),
+        (re.compile(r"""--trust-remote-code\b"""), "CRITICAL", "TRISU-SEC-18", "Remote Code Execution at Model Load (--trust-remote-code flag)"),
+
         # TRISU-ZTC-07: Unsafe Shell Execution
         (re.compile(r"""\bshell\s*=\s*True\b"""), "CRITICAL", "TRISU-ZTC-07", "Unsafe Subprocess Shell Execution (shell=True)"),
         (re.compile(r"""\bos\.system\s*\("""), "CRITICAL", "TRISU-ZTC-07", "Direct OS Command Invocation (os.system)"),
@@ -482,8 +557,8 @@ def scan_file_for_ztc(fpath: Path, root_dir: Path) -> list:
                     # Avoid duplicate if AST already flagged it on same line
                     if not any(f[0] == rel_path and f[1] == idx and f[3] == rule_id for f in findings):
                         findings.append((rel_path, idx, sev, rule_id, f"{desc}: {stripped[:60]}..."))
-    except Exception:
-        pass
+    except OSError as err:
+        findings.append(_scan_incomplete(rel_path, err))
 
     return findings
 
@@ -620,8 +695,8 @@ def scan_file_for_shadow_ai(fpath: Path, root_dir: Path, declared_assets: dict, 
             scanner = ShadowAIScanner(fpath.name, rel_path, declared_assets, config)
             scanner.visit(tree)
             findings.extend(scanner.findings)
-        except Exception:
-            pass
+        except (SyntaxError, ValueError, OSError, RecursionError) as err:
+            findings.append(_scan_incomplete(rel_path, err))
 
     # 2. Universal Static Regex Analysis (All supported languages & configs)
     try:
@@ -656,8 +731,8 @@ def scan_file_for_shadow_ai(fpath: Path, root_dir: Path, declared_assets: dict, 
                         "TRISU-SHADOW-01",
                         f"Shadow AI Ambient Credential Ingestion: {key_name} detected in source"
                     ))
-    except Exception:
-        pass
+    except OSError as err:
+        findings.append(_scan_incomplete(rel_path, err))
 
     return findings
 
@@ -820,7 +895,7 @@ def cmd_audit(root_dir: Path, target_dir: Path = None, sarif_file: str = None, e
                 rel_dump = str(f_p.relative_to(root_dir)) if f_p.is_relative_to(root_dir) else str(f_p)
                 open_findings.append((rel_dump, 1, "CRITICAL", "TRISU-DLIT-02", f"Raw Production Database Dump/Artifact detected in repository: {fname}"))
 
-            if fname.endswith((".py", ".js", ".ts", ".go", ".java", ".json", ".yaml", ".yml", ".env")):
+            if is_scannable(fname):
                 # Do not flag the validator itself or known generator scripts
                 if is_self_or_data_file(Path(root) / fname):
                     continue
@@ -832,6 +907,7 @@ def cmd_audit(root_dir: Path, target_dir: Path = None, sarif_file: str = None, e
                 open_findings.extend(s_findings)
 
     _report_skipped(skipped_dirs)
+    open_findings = list(dict.fromkeys(open_findings))
 
     if sarif_file:
         export_sarif(open_findings, sarif_file, root_dir)
@@ -908,7 +984,7 @@ def cmd_shadow(root_dir: Path, target_dir: Path = None, sarif_file: str = None, 
         skipped_dirs.update(d for d in dirs if d in exclude_dirs)
         dirs[:] = [d for d in dirs if d not in exclude_dirs]
         for fname in files:
-            if fname.endswith((".py", ".js", ".ts", ".go", ".java", ".json", ".yaml", ".yml", ".env")):
+            if is_scannable(fname):
                 if is_self_or_data_file(Path(root) / fname):
                     continue
                 fpath = Path(root) / fname
@@ -962,6 +1038,7 @@ def export_sarif(findings: list, sarif_file: str, root_dir: Path):
         {"id": "TRISU-DLIT-06", "name": "DatasetDifferentialPrivacySanitization", "shortDescription": {"text": "Apply differential privacy, tokenization, or k-anonymity prior to embedding generation or fine-tuning."}},
         {"id": "TRISU-DLIT-07", "name": "ConsentAttestationRevocation", "shortDescription": {"text": "Attest explicit lawful consent basis and lineage linkage for datasets ingested into AI pipelines."}},
         {"id": "TRISU-DLIT-08", "name": "ContinuousVectorStorePoisoningDefense", "shortDescription": {"text": "Continuously audit vector database collections for adversarial corpus poisoning and unauthorized drift."}},
+        {"id": "TRISU-SEC-18", "name": "AISupplyChainModelLoading", "shortDescription": {"text": "Deny remote code execution at model load, require pinned model revisions and safe weight formats."}},
     ]
 
     sarif_data = {
@@ -1185,8 +1262,13 @@ def scanner_emitted_rule_ids() -> set:
     comments and prose are ignored)."""
     tree = ast.parse(Path(__file__).read_text(encoding="utf-8"))
     rx = re.compile(r"^TRISU-[A-Z0-9]+-\d+$")
+    # Rule IDs used as `"id": ...` in dict literals are SARIF rule metadata, not detections (ADR-0012).
+    metadata = {id(v) for d in ast.walk(tree) if isinstance(d, ast.Dict)
+                for k, v in zip(d.keys, d.values)
+                if isinstance(k, ast.Constant) and k.value == "id"}
     return {n.value for n in ast.walk(tree)
-            if isinstance(n, ast.Constant) and isinstance(n.value, str) and rx.match(n.value)}
+            if isinstance(n, ast.Constant) and isinstance(n.value, str) and rx.match(n.value)
+            and id(n) not in metadata}
 
 
 def parse_master_rules(text: str) -> dict:

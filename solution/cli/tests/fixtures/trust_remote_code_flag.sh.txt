@@ -1,0 +1,2 @@
+#!/bin/sh
+vllm serve acme/model --trust-remote-code

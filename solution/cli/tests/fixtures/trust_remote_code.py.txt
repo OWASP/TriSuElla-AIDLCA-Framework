@@ -1,0 +1,1 @@
+model = AutoModel.from_pretrained("acme/model", revision="0123456789abcdef0123456789abcdef01234567", trust_remote_code=True)

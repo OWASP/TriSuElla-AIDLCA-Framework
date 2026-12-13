@@ -44,6 +44,16 @@ class DetectionTests(unittest.TestCase):
         # Regressions: a URL earlier on the line used to truncate it before the regexes ran.
         ("verify_false_url.py.txt", "src/bad.py", "TRISU-ZTC-01"),
         ("eval_url_line.js.txt", "src/app.js", "TRISU-ZTC-05"),
+        # ADR-0007: high-risk model loading
+        ("trust_remote_code.py.txt", "src/model.py", "TRISU-SEC-18"),
+        ("unpinned_revision.py.txt", "src/model.py", "TRISU-SEC-18"),
+        ("trust_remote_code_config.yaml.txt", "deploy/config.yaml", "TRISU-SEC-18"),
+        ("trust_remote_code_flag.sh.txt", "deploy/serve.sh", "TRISU-SEC-18"),
+        ("torch_load.py.txt", "src/model.py", "TRISU-ZTC-05"),
+        ("joblib_load.py.txt", "src/model.py", "TRISU-ZTC-05"),
+        # ADR-0010: fail closed on unparseable input; wider file coverage
+        ("syntax_error.py.txt", "src/broken.py", "TRISU-ZTC-04"),
+        ("env_local.txt", ".env.local", "TRISU-ZTC-03"),
     ]
 
     def test_each_rule_is_detected(self):
@@ -53,6 +63,19 @@ class DetectionTests(unittest.TestCase):
                 code, out = run("audit", "--target", tmp)
                 self.assertEqual(code, 1, out)
                 self.assertIn(rule, out)
+
+    def test_safe_model_loading_passes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            place(tmp, "model_loading_ok.py.txt", "src/model.py")
+            code, out = run("audit", "--target", tmp)
+            self.assertEqual(code, 0, out)
+
+    def test_unparseable_file_is_reported_not_skipped(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            place(tmp, "syntax_error.py.txt", "src/broken.py")
+            code, out = run("audit", "--target", tmp)
+            self.assertEqual(code, 1, out)
+            self.assertIn("Scan incomplete", out)
 
     def test_clean_code_with_url_fragment_passes(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -106,6 +129,13 @@ class FrameworkSolutionBridgeTests(unittest.TestCase):
     def test_committed_enforcement_map_is_fresh(self):
         code, out = run("map", "--check")
         self.assertEqual(code, 0, out)
+
+    def test_sarif_metadata_ids_are_not_counted_as_detections(self):
+        # ADR-0012: these rules have a SARIF description but no detection code.
+        emitted = tv.scanner_emitted_rule_ids()
+        for rid in ("TRISU-ZTC-02", "TRISU-OSS-02", "TRISU-DLIT-05"):
+            self.assertNotIn(rid, emitted)
+        self.assertIn("TRISU-SEC-18", emitted)
 
     def test_every_emitted_rule_id_exists_in_the_rulebook(self):
         text = (tv.find_framework_root() / tv.MASTER_RULES_REL).read_text(encoding="utf-8")

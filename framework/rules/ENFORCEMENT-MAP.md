@@ -12,8 +12,8 @@
 | Metric | Value |
 |---|---|
 | Unique rules in the master rulebook | 237 |
-| Automated (scanner emits a finding) | 28 (11.8%) |
-| Not scanner-enforced | 209 |
+| Automated (scanner emits a finding) | 18 (7.6%) |
+| Not scanner-enforced | 219 |
 
 ## Coverage by family
 
@@ -29,7 +29,7 @@
 | `TRISU-CSPM` | 14 | 0 | 0% |
 | `TRISU-DATA` | 10 | 0 | 0% |
 | `TRISU-DLCA` | 15 | 0 | 0% |
-| `TRISU-DLIT` | 8 | 8 | 100% |
+| `TRISU-DLIT` | 8 | 2 | 25% |
 | `TRISU-EUAI` | 7 | 0 | 0% |
 | `TRISU-GATE` | 1 | 0 | 0% |
 | `TRISU-INFRA` | 16 | 0 | 0% |
@@ -38,20 +38,20 @@
 | `TRISU-MCP` | 6 | 0 | 0% |
 | `TRISU-MOB` | 3 | 0 | 0% |
 | `TRISU-OPS` | 5 | 0 | 0% |
-| `TRISU-OSS` | 6 | 6 | 100% |
+| `TRISU-OSS` | 6 | 4 | 67% |
 | `TRISU-PBD` | 5 | 0 | 0% |
 | `TRISU-PLAN` | 1 | 0 | 0% |
 | `TRISU-RE` | 1 | 0 | 0% |
 | `TRISU-REQ` | 1 | 0 | 0% |
 | `TRISU-SBD` | 5 | 0 | 0% |
-| `TRISU-SEC` | 22 | 0 | 0% |
-| `TRISU-SHADOW` | 6 | 6 | 100% |
+| `TRISU-SEC` | 22 | 1 | 5% |
+| `TRISU-SHADOW` | 6 | 5 | 83% |
 | `TRISU-SOC2` | 4 | 0 | 0% |
 | `TRISU-TEST` | 10 | 0 | 0% |
 | `TRISU-TOOL` | 5 | 0 | 0% |
 | `TRISU-TRUST` | 14 | 0 | 0% |
 | `TRISU-WEB` | 3 | 0 | 0% |
-| `TRISU-ZTC` | 8 | 8 | 100% |
+| `TRISU-ZTC` | 8 | 6 | 75% |
 
 ## Every rule
 
@@ -198,14 +198,14 @@
 
 | Rule | Severity | Title | Status | Primary command |
 |---|---|---|---|---|
-| `TRISU-DLIT-01` | HIGH | Machine-Readable Data Contracts & Semantic Vocabulary | Automated | `trisu audit` |
+| `TRISU-DLIT-01` | HIGH | Machine-Readable Data Contracts & Semantic Vocabulary | Not scanner-enforced | - |
 | `TRISU-DLIT-02` | CRITICAL | Production Data Air-Gap & Zero Raw Customer PII in Non-Prod | Automated | `trisu audit` |
 | `TRISU-DLIT-03` | CRITICAL | RAG Context Access Control Lists (ACL) & Egress Boundaries | Automated | `trisu audit` |
-| `TRISU-DLIT-04` | HIGH | Dataset Provenance, Lineage & Consent Attestation in AI-BOM | Automated | `trisu audit` |
-| `TRISU-DLIT-05` | HIGH | Synthetic Data Provenance Tagging & Model Collapse Prevention | Automated | `trisu audit` |
-| `TRISU-DLIT-06` | HIGH | Statistical Data Drift & Distribution Health Gate | Automated | `trisu audit` |
-| `TRISU-DLIT-07` | MEDIUM | Agent Context Window & Session Memory TTL Expiration | Automated | `trisu audit` |
-| `TRISU-DLIT-08` | MEDIUM | Enterprise Data Literacy & Role Ownership Attestation | Automated | `trisu audit` |
+| `TRISU-DLIT-04` | HIGH | Dataset Provenance, Lineage & Consent Attestation in AI-BOM | Not scanner-enforced | - |
+| `TRISU-DLIT-05` | HIGH | Synthetic Data Provenance Tagging & Model Collapse Prevention | Not scanner-enforced | - |
+| `TRISU-DLIT-06` | HIGH | Statistical Data Drift & Distribution Health Gate | Not scanner-enforced | - |
+| `TRISU-DLIT-07` | MEDIUM | Agent Context Window & Session Memory TTL Expiration | Not scanner-enforced | - |
+| `TRISU-DLIT-08` | MEDIUM | Enterprise Data Literacy & Role Ownership Attestation | Not scanner-enforced | - |
 
 ### TRISU-EUAI
 
@@ -301,11 +301,11 @@
 | Rule | Severity | Title | Status | Primary command |
 |---|---|---|---|---|
 | `TRISU-OSS-01` | CRITICAL | Cryptographic Dependency Pinning & Lockfile Integrity | Automated | `trisu oss` |
-| `TRISU-OSS-02` | CRITICAL | Vulnerability Orchestration & Advisory Gating (SCA) | Automated | `trisu oss` |
+| `TRISU-OSS-02` | CRITICAL | Vulnerability Orchestration & Advisory Gating (SCA) | Not scanner-enforced | - |
 | `TRISU-OSS-03` | HIGH | Open Source License Governance & Contamination Defense | Automated | `trisu oss` |
 | `TRISU-OSS-04` | HIGH | Namespace Typosquatting & Dependency Confusion Defense | Automated | `trisu oss` |
 | `TRISU-OSS-05` | HIGH | Automated Machine-Readable Bill of Materials (SBOM & AI-BoM) | Automated | `trisu oss` |
-| `TRISU-OSS-06` | HIGH | Artifact Cryptographic Provenance & Build Attestation (SLSA Level 2+) | Automated | `trisu oss` |
+| `TRISU-OSS-06` | HIGH | Artifact Cryptographic Provenance & Build Attestation (SLSA Level 2+) | Not scanner-enforced | - |
 
 ### TRISU-PBD
 
@@ -366,7 +366,7 @@
 | `TRISU-SEC-15` | HIGH | Bias & Fairness Audit | Not scanner-enforced | - |
 | `TRISU-SEC-16` | CRITICAL | Emergency Kill Switch | Not scanner-enforced | - |
 | `TRISU-SEC-17` | HIGH | Rollback Logic | Not scanner-enforced | - |
-| `TRISU-SEC-18` | HIGH | AI Supply Chain | Not scanner-enforced | - |
+| `TRISU-SEC-18` | HIGH | AI Supply Chain | Automated | `trisu audit` |
 | `TRISU-SEC-19` | HIGH | Hallucination Controls | Not scanner-enforced | - |
 | `TRISU-SEC-20` | CRITICAL | Independent Audit | Not scanner-enforced | - |
 | `TRISU-SEC-21` | HIGH | A2A Protocol Security | Not scanner-enforced | - |
@@ -380,7 +380,7 @@
 | `TRISU-SHADOW-02` | HIGH | Sanctioned Model Catalog & Supplier Whitelisting | Automated | `trisu shadow` |
 | `TRISU-SHADOW-03` | HIGH | Direct Public Egress & GenAI Gateway Bypass Defense | Automated | `trisu shadow` |
 | `TRISU-SHADOW-04` | HIGH | AI-BOM Attestation & Approval Metadata Integrity | Automated | `trisu shadow` |
-| `TRISU-SHADOW-05` | CRITICAL | Unconfined Autonomous Agent & Dynamic Tool Sandboxing | Automated | `trisu shadow` |
+| `TRISU-SHADOW-05` | CRITICAL | Unconfined Autonomous Agent & Dynamic Tool Sandboxing | Not scanner-enforced | - |
 | `TRISU-SHADOW-06` | HIGH | Uncatalogued Vector Database & Dataset Ingestion Audit | Automated | `trisu shadow` |
 
 ### TRISU-SOC2
@@ -449,10 +449,10 @@
 | Rule | Severity | Title | Status | Primary command |
 |---|---|---|---|---|
 | `TRISU-ZTC-01` | CRITICAL | Explicit In-Code Boundary Validation | Automated | `trisu audit` |
-| `TRISU-ZTC-02` | CRITICAL | Scoped Object-Level Authorization | Automated | `trisu audit` |
+| `TRISU-ZTC-02` | CRITICAL | Scoped Object-Level Authorization | Not scanner-enforced | - |
 | `TRISU-ZTC-03` | HIGH | Zero Ambient Credentials & Memory Zeroization | Automated | `trisu audit` |
 | `TRISU-ZTC-04` | CRITICAL | Deterministic Fail-Closed Execution Invariant | Automated | `trisu audit` |
 | `TRISU-ZTC-05` | CRITICAL | Banned Insecure Deserialization & Dynamic Execution | Automated | `trisu audit` |
-| `TRISU-ZTC-06` | HIGH | Continuous In-Code Audit Telemetry | Automated | `trisu audit` |
+| `TRISU-ZTC-06` | HIGH | Continuous In-Code Audit Telemetry | Not scanner-enforced | - |
 | `TRISU-ZTC-07` | CRITICAL | Unsafe Shell & Process Execution Invariant | Automated | `trisu audit` |
 | `TRISU-ZTC-08` | CRITICAL | Autonomous Agent Tool Dispatch Boundary & Confinement | Automated | `trisu audit` |

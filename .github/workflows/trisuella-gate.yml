@@ -15,14 +15,13 @@ jobs:
       contents: read
       security-events: write # Required for SARIF upload to GitHub Code Scanning
       actions: read          # Required by CodeQL action to inspect workflow run metadata
-      pull-requests: write
 
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Set up Python 3.11
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.11"
 
@@ -38,6 +37,10 @@ jobs:
         run: |
           python solution/cli/trisu_validator.py audit --sarif trisuella-audit.sarif
 
+      - name: Audit Shadow AI & AI-BoM Reconciliation (TRISU-SHADOW)
+        run: |
+          python solution/cli/trisu_validator.py shadow --sarif trisuella-shadow.sarif
+
       - name: Audit Open Source Security & Supply Chain (TRISU-OSS)
         run: |
           python solution/cli/trisu_validator.py oss --sarif trisuella-oss.sarif
@@ -52,7 +55,7 @@ jobs:
           python solution/cli/trisu_validator.py bom --output ai-bom.generated.json
 
       - name: Upload Security SARIF Report to GitHub Code Scanning
-        uses: github/codeql-action/upload-sarif@v3
+        uses: github/codeql-action/upload-sarif@bd1677e6543e453c6fa94c1e3b3227af5a7d69d6 # v3
         if: always()
         continue-on-error: true # Gracefully proceeds if repository does not have GitHub Advanced Security enabled
         with:
@@ -60,7 +63,7 @@ jobs:
           category: trisuella-security-gate
 
       - name: Upload OSS Supply Chain SARIF to GitHub Code Scanning
-        uses: github/codeql-action/upload-sarif@v3
+        uses: github/codeql-action/upload-sarif@bd1677e6543e453c6fa94c1e3b3227af5a7d69d6 # v3
         if: always()
         continue-on-error: true # Gracefully proceeds if repository does not have GitHub Advanced Security enabled
         with:
@@ -68,7 +71,7 @@ jobs:
           category: trisuella-oss-gate
 
       - name: Archive Governance & Security Artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: trisuella-v3-artifacts
@@ -76,3 +79,4 @@ jobs:
             ai-bom.generated.json
             trisuella-audit.sarif
             trisuella-oss.sarif
+            trisuella-shadow.sarif
