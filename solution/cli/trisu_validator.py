@@ -16,6 +16,7 @@ import argparse
 import json
 import re
 import ast
+import hashlib
 import urllib.request
 import urllib.parse
 from datetime import datetime, timezone
@@ -81,6 +82,56 @@ def is_self_or_data_file(fpath: Path) -> bool:
     except OSError:
         pass
     return fpath.name in _DATA_FILE_NAMES
+
+
+# Text files that are not code but often hold leaked credentials. Only credential
+# patterns run on these (no code rules), so prose and examples don't trip code checks.
+SECRET_ONLY_SUFFIXES = (".md", ".txt", ".xml", ".properties", ".pem", ".key", ".conf", ".rst", ".html", ".csv")
+
+# Rules whose match is a secret or personal data: run on the raw line (comments
+# included) and never echo the matched text into console output or SARIF.
+SENSITIVE_RULES = {"TRISU-ZTC-03", "TRISU-DLIT-02", "TRISU-SHADOW-01"}
+
+SECRET_PATTERNS = [
+    (re.compile(r"-----BEGIN (?:RSA |EC |DSA |OPENSSH )?PRIVATE KEY-----"), "Exposed Hardcoded Private Key"),
+    (re.compile(r"\bAKIA[0-9A-Z]{16}\b"), "Exposed AWS Access Key ID"),
+    (re.compile(r"\bghp_[A-Za-z0-9]{36}\b"), "Exposed GitHub Personal Access Token"),
+    (re.compile(r"""(?:api[_-]?key|secret[_-]?key|auth[_-]?token)\s*[=:]\s*['"][A-Za-z0-9_\-]{24,}['"]""", re.IGNORECASE), "Ambient Static API Key"),
+]
+
+
+def is_secret_only_scannable(fname: str) -> bool:
+    return fname.lower().endswith(SECRET_ONLY_SUFFIXES)
+
+
+_PLACEHOLDER_RUN = re.compile(r"(.)\1{11,}")
+
+
+def is_placeholder(matched: str) -> bool:
+    """Documentation placeholders such as sk-proj-xxxxxxxxxxxxxxxx: a run of 12+ identical characters."""
+    return bool(_PLACEHOLDER_RUN.search(matched))
+
+
+def redacted(desc: str, matched: str) -> str:
+    """Finding text for a sensitive match: never includes the value itself."""
+    digest = hashlib.sha256(matched.encode("utf-8", "ignore")).hexdigest()[:8]
+    return f"{desc} (value redacted, sha256:{digest})"
+
+
+def outside_root(fpath: Path, root: Path):
+    """Return a finding if fpath is a symlink that resolves outside the scan root, else None."""
+    if not fpath.is_symlink():
+        return None
+    try:
+        target = fpath.resolve()
+        base = root.resolve()
+    except (OSError, RuntimeError):
+        target, base = None, None
+    if target is None or not target.is_relative_to(base):
+        rel = str(fpath.relative_to(root)) if fpath.is_relative_to(root) else str(fpath)
+        return (rel, 1, "HIGH", "TRISU-ZTC-04",
+                "Symlink points outside the scan root; not followed (fail-closed)")
+    return None
 
 
 def _strip_inline_comment(line: str) -> str:
@@ -550,13 +601,18 @@ def scan_file_for_ztc(fpath: Path, root_dir: Path) -> list:
         text = fpath.read_text(encoding="utf-8", errors="ignore")
         for idx, line in enumerate(text.splitlines(), 1):
             stripped = _strip_inline_comment(line)
-            if not stripped or stripped.startswith("*"):
-                continue
             for pattern, sev, rule_id, desc in ztc_patterns:
-                if pattern.search(stripped):
+                sensitive = rule_id in SENSITIVE_RULES
+                # Credentials in comments still leak: sensitive rules see the raw line.
+                subject = line if sensitive else stripped
+                if not subject.strip() or (not sensitive and stripped.startswith("*")):
+                    continue
+                m = pattern.search(subject)
+                if m and not (rule_id == "TRISU-ZTC-03" and is_placeholder(m.group(0))):
                     # Avoid duplicate if AST already flagged it on same line
                     if not any(f[0] == rel_path and f[1] == idx and f[3] == rule_id for f in findings):
-                        findings.append((rel_path, idx, sev, rule_id, f"{desc}: {stripped[:60]}..."))
+                        msg = redacted(desc, m.group(0)) if sensitive else f"{desc}: {stripped[:60]}..."
+                        findings.append((rel_path, idx, sev, rule_id, msg))
     except OSError as err:
         findings.append(_scan_incomplete(rel_path, err))
 
@@ -682,6 +738,23 @@ class ShadowAIScanner(ast.NodeVisitor):
                 break
 
 
+def scan_file_for_secrets_only(fpath: Path, root_dir: Path) -> list:
+    """Credential patterns only, on every raw line. Used for prose/data files and for
+    governance data files that skip the code rules (ADR-0012, threat model TM-01..03)."""
+    findings = []
+    rel_path = str(fpath.relative_to(root_dir)) if fpath.is_relative_to(root_dir) else str(fpath)
+    try:
+        text = fpath.read_text(encoding="utf-8", errors="ignore")
+    except OSError as err:
+        return [_scan_incomplete(rel_path, err)]
+    for idx, line in enumerate(text.splitlines(), 1):
+        for pattern, desc in SECRET_PATTERNS:
+            m = pattern.search(line)
+            if m and not is_placeholder(m.group(0)):
+                findings.append((rel_path, idx, "CRITICAL", "TRISU-ZTC-03", redacted(desc, m.group(0))))
+    return findings
+
+
 def scan_file_for_shadow_ai(fpath: Path, root_dir: Path, declared_assets: dict, config: dict) -> list:
     """Scans code files for undeclared AI frameworks, direct endpoint bypasses, and shadow keys."""
     findings = []
@@ -705,11 +778,10 @@ def scan_file_for_shadow_ai(fpath: Path, root_dir: Path, declared_assets: dict, 
         
         for idx, line in enumerate(text.splitlines(), 1):
             stripped = _strip_inline_comment(line)
-            if not stripped or stripped.startswith("*"):
-                continue
+            code_line = bool(stripped) and not stripped.startswith("*")
 
             # Check direct endpoint bypass (TRISU-SHADOW-03)
-            if require_gateway:
+            if require_gateway and code_line:
                 for pattern, host in SHADOW_ENDPOINT_PATTERNS:
                     if pattern.search(stripped):
                         findings.append((
@@ -720,9 +792,9 @@ def scan_file_for_shadow_ai(fpath: Path, root_dir: Path, declared_assets: dict, 
                             f"Direct Public AI Endpoint Bypass: {host} (Must route through Enterprise AI Gateway)"
                         ))
 
-            # Check hardcoded AI API keys (TRISU-SHADOW-01 / TRISU-ZTC-03)
+            # Check hardcoded AI API keys (TRISU-SHADOW-01 / TRISU-ZTC-03), comments included
             for pattern, key_name in SHADOW_KEY_PATTERNS:
-                m = pattern.search(stripped)
+                m = pattern.search(line)
                 if m:
                     findings.append((
                         rel_path,
@@ -895,11 +967,18 @@ def cmd_audit(root_dir: Path, target_dir: Path = None, sarif_file: str = None, e
                 rel_dump = str(f_p.relative_to(root_dir)) if f_p.is_relative_to(root_dir) else str(f_p)
                 open_findings.append((rel_dump, 1, "CRITICAL", "TRISU-DLIT-02", f"Raw Production Database Dump/Artifact detected in repository: {fname}"))
 
+            fpath = Path(root) / fname
+            link_finding = outside_root(fpath, search_path)
+            if link_finding:
+                open_findings.append(link_finding)
+                continue
+            if fpath.resolve() == _SELF_PATH:
+                continue
+            if fpath.name in _DATA_FILE_NAMES or (is_secret_only_scannable(fname) and not is_scannable(fname)):
+                # Governance data files and prose skip code rules, never the credential check.
+                open_findings.extend(scan_file_for_secrets_only(fpath, root_dir))
+                continue
             if is_scannable(fname):
-                # Do not flag the validator itself or known generator scripts
-                if is_self_or_data_file(Path(root) / fname):
-                    continue
-                fpath = Path(root) / fname
                 f_findings = scan_file_for_ztc(fpath, root_dir)
                 open_findings.extend(f_findings)
                 # Shadow AI & Code-to-BOM scanning
@@ -984,10 +1063,14 @@ def cmd_shadow(root_dir: Path, target_dir: Path = None, sarif_file: str = None, 
         skipped_dirs.update(d for d in dirs if d in exclude_dirs)
         dirs[:] = [d for d in dirs if d not in exclude_dirs]
         for fname in files:
+            fpath = Path(root) / fname
+            link_finding = outside_root(fpath, search_path)
+            if link_finding:
+                findings.append(link_finding)
+                continue
             if is_scannable(fname):
-                if is_self_or_data_file(Path(root) / fname):
+                if is_self_or_data_file(fpath):
                     continue
-                fpath = Path(root) / fname
                 f_findings = scan_file_for_shadow_ai(fpath, root_dir, declared_assets, config)
                 findings.extend(f_findings)
 

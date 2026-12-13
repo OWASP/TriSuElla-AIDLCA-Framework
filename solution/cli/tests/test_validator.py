@@ -54,6 +54,10 @@ class DetectionTests(unittest.TestCase):
         # ADR-0010: fail closed on unparseable input; wider file coverage
         ("syntax_error.py.txt", "src/broken.py", "TRISU-ZTC-04"),
         ("env_local.txt", ".env.local", "TRISU-ZTC-03"),
+        # Threat model TM-01..03: credentials in comments, data-file names and prose
+        ("key_in_comment.py.txt", "src/cfg.py", "TRISU-ZTC-03"),
+        ("key_in_data_file.json.txt", "nested/package-lock.json", "TRISU-ZTC-03"),
+        ("key_in_markdown.md.txt", "docs/setup.md", "TRISU-ZTC-03"),
     ]
 
     def test_each_rule_is_detected(self):
@@ -76,6 +80,35 @@ class DetectionTests(unittest.TestCase):
             code, out = run("audit", "--target", tmp)
             self.assertEqual(code, 1, out)
             self.assertIn("Scan incomplete", out)
+
+    def test_findings_never_print_the_secret(self):
+        # Threat model TM-04: output goes to public CI logs and the SARIF upload.
+        with tempfile.TemporaryDirectory() as tmp:
+            place(tmp, "aws_key.py.txt", "src/bad.py")
+            place(tmp, "key_in_markdown.md.txt", "docs/setup.md")
+            sarif = Path(tmp) / "out" / "r.sarif"
+            sarif.parent.mkdir()
+            code, out = run("audit", "--target", tmp, "--sarif", str(sarif))
+            self.assertEqual(code, 1, out)
+            self.assertIn("value redacted", out)
+            self.assertNotIn(AWS_KEY, out)
+            self.assertNotIn(AWS_KEY, sarif.read_text(encoding="utf-8"))
+
+    def test_symlink_outside_root_is_not_followed(self):
+        # Threat model TM-05: a PR must not make CI read files outside the checkout.
+        with tempfile.TemporaryDirectory() as outside, tempfile.TemporaryDirectory() as tmp:
+            place(outside, "aws_key.py.txt", "secret.py")
+            (Path(tmp) / "link.py").symlink_to(Path(outside) / "secret.py")
+            code, out = run("audit", "--target", tmp)
+            self.assertEqual(code, 1, out)
+            self.assertIn("Symlink points outside the scan root", out)
+            self.assertNotIn("Exposed AWS Access Key ID", out)
+
+    def test_documentation_placeholder_key_passes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            place(tmp, "placeholder_key.md.txt", "docs/example.md")
+            code, out = run("audit", "--target", tmp)
+            self.assertEqual(code, 0, out)
 
     def test_clean_code_with_url_fragment_passes(self):
         with tempfile.TemporaryDirectory() as tmp:
