@@ -279,7 +279,7 @@ def cmd_check(root_dir: Path = None) -> int:
 
 def load_trisuella_config(root_dir: Path) -> dict:
     """Zero-dependency parser for trisuella.config.yaml."""
-    cfg_file = root_dir / CONFIG_REL
+    cfg_file = locate(root_dir, "trisuella.config.yaml", CONFIG_REL)
     if not cfg_file.exists():
         return {}
     
@@ -347,7 +347,7 @@ def load_trisuella_config(root_dir: Path) -> dict:
 
 def get_declared_ai_assets(root_dir: Path) -> dict:
     """Extracts declared AI models, suppliers, and data components from CycloneDX ai-bom.json."""
-    bom_file = root_dir / BOM_REL
+    bom_file = locate(root_dir, "ai-bom.json", BOM_REL)
     declared = {
         "models": set(),
         "suppliers": set(),
@@ -951,8 +951,11 @@ def cmd_audit(root_dir: Path, target_dir: Path = None, sarif_file: str = None, e
 
     # 2. Static Zero Trust Code (ZTC) & Secret Scanning
     print(f"\n{Colors.BOLD}[*] Running hybrid AST & static Zero Trust Code (ZTC) scanning...{Colors.RESET}")
-    config = load_trisuella_config(root_dir)
-    declared_assets = get_declared_ai_assets(root_dir)
+    # Governance (config + AI-BoM) belongs to the repository being scanned, not to the
+    # TriSuElla installation (threat model TM-14).
+    governance_root = target_dir or root_dir
+    config = load_trisuella_config(governance_root)
+    declared_assets = get_declared_ai_assets(governance_root)
     exclude_dirs = set(DEFAULT_EXCLUDE_DIRS) | set(extra_exclude or ())
     skipped_dirs = set()
     
@@ -1008,13 +1011,16 @@ def cmd_shadow(root_dir: Path, target_dir: Path = None, sarif_file: str = None, 
     search_path = target_dir or root_dir
     print(f"{Colors.BOLD}[*] Auditing for Shadow AI & AI-BoM Reconciliation in: {search_path}{Colors.RESET}")
 
-    config = load_trisuella_config(root_dir)
-    declared_assets = get_declared_ai_assets(root_dir)
+    # Governance (config + AI-BoM) belongs to the repository being scanned, not to the
+    # TriSuElla installation (threat model TM-14).
+    governance_root = target_dir or root_dir
+    config = load_trisuella_config(governance_root)
+    declared_assets = get_declared_ai_assets(governance_root)
     findings = []
 
     # 1. TRISU-SHADOW-04 & TRISU-OSS-05: AI-BoM Structural and Attestation Verification
     print(f"\n  {Colors.BLUE}--> Verifying AI-BoM Attestation & Governance Properties (TRISU-SHADOW-04)...{Colors.RESET}")
-    bom_file = root_dir / BOM_REL
+    bom_file = locate(governance_root, "ai-bom.json", BOM_REL)
     if not bom_file.exists():
         findings.append(("ai-bom.json", 1, "CRITICAL", "TRISU-SHADOW-01", "Missing required CycloneDX ai-bom.json inventory"))
     else:

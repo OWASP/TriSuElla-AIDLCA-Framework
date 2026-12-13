@@ -117,6 +117,52 @@ class DetectionTests(unittest.TestCase):
             self.assertEqual(code, 0, out)
 
 
+class RuleCoverageTests(unittest.TestCase):
+    """ADR-0012: every rule the scanner emits has at least one test that triggers it.
+    Inline samples are written to a temp dir; none of them is a real secret. Samples are split
+    with + so this file itself passes the repository's own audit."""
+    CASES = [
+        ("audit", {"src/pii.py": 'ssn = "123-' + '45-6789"\n'}, "TRISU-DLIT-02"),
+        ("audit", {"src/rag.py": "docs = vector_store.similarity_search(query)\n"}, "TRISU-DLIT-03"),
+        ("audit", {"src/agent.py": "result = execute_tool_" + "dynamically(name, args)\n"}, "TRISU-ZTC-08"),
+        ("audit", {"src/llm.py": "import anthropic\n"}, "TRISU-SHADOW-01"),
+        ("audit", {"src/llm.py": "import openai\n"}, "TRISU-SHADOW-02"),
+        ("audit", {"src/llm.py": 'URL = "https://api.' + 'openai.com/v1/chat/completions"\n'}, "TRISU-SHADOW-03"),
+        ("audit", {"src/rag.py": "import chromadb\n"}, "TRISU-SHADOW-06"),
+        ("shadow", {"ai-bom.json": '{"bomFormat": "CycloneDX", "components": [{"type": "machine-learning-model", "name": "m1"}]}\n'}, "TRISU-SHADOW-04"),
+        ("oss", {"requirements.txt": "requests>=2.0\n"}, "TRISU-OSS-01"),
+        ("oss", {"package.json": '{"name": "x", "license": "AGPL-3.0"}\n', "package-lock.json": "{}\n"}, "TRISU-OSS-03"),
+        ("oss", {"requirements.txt": "reqeusts==1.0.0\n"}, "TRISU-OSS-04"),
+        ("oss", {"ai-bom.json": '{"bomFormat": "SPDX", "components": [{"name": "x"}]}\n'}, "TRISU-OSS-05"),
+    ]
+
+    def test_each_emitted_rule_triggers(self):
+        for command, files, rule in self.CASES:
+            with self.subTest(rule=rule, command=command), tempfile.TemporaryDirectory() as tmp:
+                for dest, text in files.items():
+                    path = Path(tmp) / dest
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_text(text, encoding="utf-8")
+                code, out = run(command, "--target", tmp)
+                self.assertEqual(code, 1, out)
+                self.assertIn(rule, out)
+
+    def test_target_bom_is_used_not_the_installation_bom(self):
+        # Threat model TM-14: a scanned repo is reconciled against its own AI-BoM.
+        bom = ('{"bomFormat": "CycloneDX", "components": [{"type": "machine-learning-model", '
+               '"name": "gpt", "supplier": {"name": "OpenAI"}}]}')
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "ai-bom.json").write_text(bom, encoding="utf-8")
+            (Path(tmp) / "app.py").write_text("import openai\n", encoding="utf-8")
+            code, out = run("audit", "--target", tmp)
+            self.assertNotIn("TRISU-SHADOW-01", out)
+
+    def test_every_emitted_rule_has_a_test(self):
+        tested = {rule for _, _, rule in DetectionTests.CASES} | {rule for _, _, rule in self.CASES}
+        missing = sorted(tv.scanner_emitted_rule_ids() - tested)
+        self.assertEqual(missing, [], f"Rules emitted by the scanner with no triggering test: {missing}")
+
+
 class ExclusionTests(unittest.TestCase):
     def test_tests_directory_is_scanned_by_default(self):
         with tempfile.TemporaryDirectory() as tmp:
