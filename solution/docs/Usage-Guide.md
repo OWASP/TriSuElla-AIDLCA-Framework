@@ -169,6 +169,7 @@ To accept a finding for a limited time, add `trisuella.waivers.json` at the root
 - `expires` may be at most 365 days ahead. Leaked credentials (`TRISU-ZTC-03`) and scan-integrity findings cannot be waived.
 - A file that is not valid JSON, or has an entry missing a required field, is rejected whole and the gate fails.
 - Protect the file with CODEOWNERS, because it can turn findings off.
+- `governance.blocking_severities` in `trisuella.config.yaml` can only tighten the gate. If it leaves out `CRITICAL` or `HIGH`, the audit fails; use a waiver for a specific exception instead.
 
 #### OCSF events for your SIEM or data lake
 `audit`, `shadow` and `oss` accept `--ocsf <file>` and write one [OCSF](https://schema.ocsf.io) 1.10.0 Detection Finding event (class 2004) per finding, one JSON object per line:

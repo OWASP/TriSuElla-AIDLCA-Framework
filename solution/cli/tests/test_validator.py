@@ -329,6 +329,40 @@ class OcsfTests(unittest.TestCase):
                     self.assertValidEvent(e)
 
 
+def write_config(tmp, severities):
+    lines = ["governance:", "  blocking_severities:"] + [f'    - "{x}"' for x in severities]
+    (Path(tmp) / "trisuella.config.yaml").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+class GatePolicyTests(unittest.TestCase):
+    """Threat model TM-10: blocking_severities may tighten the gate, never loosen it."""
+
+    def test_config_cannot_drop_high(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            place(tmp, "clean.py.txt", "src/ok.py")
+            write_config(tmp, ["CRITICAL"])
+            code, out = run("audit", "--target", tmp)
+            self.assertEqual(code, 1, out)
+            self.assertIn("Gate policy", out)
+            self.assertIn("HIGH", out)
+
+    def test_config_that_keeps_critical_and_high_passes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            place(tmp, "clean.py.txt", "src/ok.py")
+            write_config(tmp, ["CRITICAL", "HIGH", "MEDIUM"])
+            code, out = run("audit", "--target", tmp)
+            self.assertEqual(code, 0, out)
+
+    def test_gate_policy_finding_cannot_be_waived(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            place(tmp, "clean.py.txt", "src/ok.py")
+            write_config(tmp, ["CRITICAL"])
+            write_waivers(tmp, waiver(rule="TRISU-ZTC-04", path="trisuella.config.yaml"))
+            code, out = run("audit", "--target", tmp)
+            self.assertEqual(code, 1, out)
+            self.assertIn("Gate policy", out)
+
+
 class InitTests(unittest.TestCase):
     """Threat model TM-06/TM-07: init must not clobber files, and its hooks must run."""
 

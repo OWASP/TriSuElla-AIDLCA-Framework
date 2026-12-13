@@ -144,7 +144,7 @@ WAIVERS_FILE = "trisuella.waivers.json"
 WAIVER_MAX_DAYS = 365
 # Leaked credentials are rotated, not waived. Scan-integrity findings are never waivable.
 NON_WAIVABLE_RULES = {"TRISU-ZTC-03"}
-_INTEGRITY_PREFIXES = ("Scan incomplete", "Symlink points outside", "Waiver ")
+_INTEGRITY_PREFIXES = ("Scan incomplete", "Symlink points outside", "Waiver ", "Gate policy")
 _WAIVER_REQUIRED = ("rule", "path", "reason", "approved_by", "expires")
 
 
@@ -441,6 +441,25 @@ def load_trisuella_config(root_dir: Path) -> dict:
                     target[sub_sec][k] = v
 
     return config
+
+
+
+def gate_policy_findings(config: dict) -> list:
+    """blocking_severities may tighten the gate, never loosen it (threat model TM-10, B-23).
+
+    CRITICAL and HIGH always block. Exceptions go through owned, time-boxed waivers instead.
+    """
+    gov = config.get("governance") if isinstance(config, dict) else None
+    sevs = gov.get("blocking_severities") if isinstance(gov, dict) else None
+    if sevs is None:
+        return []
+    listed = {str(x).strip().upper() for x in sevs} if isinstance(sevs, list) else set()
+    missing = sorted({"CRITICAL", "HIGH"} - listed)
+    if missing:
+        return [("trisuella.config.yaml", 1, "HIGH", "TRISU-ZTC-04",
+                 f"Gate policy: governance.blocking_severities omits {', '.join(missing)}; "
+                 "CRITICAL and HIGH always block, use time-boxed waivers for exceptions")]
+    return []
 
 
 def get_declared_ai_assets(root_dir: Path) -> dict:
@@ -1062,6 +1081,7 @@ def cmd_audit(root_dir: Path, target_dir: Path = None, sarif_file: str = None, e
     declared_assets = get_declared_ai_assets(governance_root)
     exclude_dirs = set(DEFAULT_EXCLUDE_DIRS) | set(extra_exclude or ())
     skipped_dirs = set()
+    open_findings.extend(gate_policy_findings(config))
     
     for root, dirs, files in os.walk(search_path):
         skipped_dirs.update(d for d in dirs if d in exclude_dirs)
