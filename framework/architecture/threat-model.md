@@ -107,7 +107,7 @@ Positive controls confirmed today:
 - R: rule changes lack a signed changelog. Fix with signed releases (ADR-0015).
 
 ### C4 AI-BoM
-- T: hand-edited BoM can hide a model. `shadow` reconciles imports against the BoM; it does not verify hashes or sources. Fix: record model digests and revisions; check them (B-27).
+- T: hand-edited BoM can hide a model. `shadow` reconciles imports against the BoM; it does not verify hashes or sources. Fix: record model digests and revisions; check them (B-27). **Built in patch 0024 (ADR-0019):** hosted models need a fixed version, self-hosted models a SHA-256+ digest, checked against the file when it is in the repository.
 
 ### C7 PDP (planned, ADR-0013)
 - S: forged caller identity. Design: workload identity (SPIFFE or OIDC) on every decision request.

@@ -485,6 +485,75 @@ class UiPrivacyTests(unittest.TestCase):
         self.assertIn("connect-src 'none'", html)
 
 
+def write_model_bom(tmp, version="claude-sonnet-4-5-20250929", deployment="hosted-api", hashes=None, artifact=None):
+    props = [{"name": "trisuella:sanctioned_status", "value": "approved"},
+             {"name": "trisuella:approval_ref", "value": "SEC-1"}]
+    if deployment:
+        props.append({"name": "trisuella:deployment", "value": deployment})
+    if artifact:
+        props.append({"name": "trisuella:artifact_path", "value": artifact})
+    comp = {"type": "machine-learning-model", "name": "m1", "version": version,
+            "supplier": {"name": "Internal"}, "properties": props}
+    if hashes is not None:
+        comp["hashes"] = hashes
+    (Path(tmp) / "ai-bom.json").write_text(json.dumps({"bomFormat": "CycloneDX", "components": [comp]}),
+                                          encoding="utf-8")
+
+
+class ModelPinTests(unittest.TestCase):
+    """B-27 / ADR-0019: every model in the AI-BoM is pinned to a version or a verified digest."""
+
+    def test_hosted_model_with_fixed_version_passes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            write_model_bom(tmp)
+            code, out = run("shadow", "--target", tmp)
+            self.assertEqual(code, 0, out)
+
+    def test_hosted_model_with_floating_version_fails(self):
+        for version in ("latest", "", "claude-sonnet-latest"):
+            with self.subTest(version=version), tempfile.TemporaryDirectory() as tmp:
+                write_model_bom(tmp, version=version)
+                code, out = run("shadow", "--target", tmp)
+                self.assertEqual(code, 1, out)
+                self.assertIn("without a fixed version", out)
+
+    def test_model_without_deployment_or_digest_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            write_model_bom(tmp, deployment=None)
+            code, out = run("shadow", "--target", tmp)
+            self.assertEqual(code, 1, out)
+            self.assertIn("no SHA-256 or stronger digest", out)
+
+    def test_self_hosted_digest_is_checked_against_the_file(self):
+        import hashlib
+        with tempfile.TemporaryDirectory() as tmp:
+            weights = Path(tmp) / "models" / "m1.safetensors"
+            weights.parent.mkdir()
+            weights.write_bytes(b"weights-v1")
+            good = hashlib.sha256(b"weights-v1").hexdigest()
+            write_model_bom(tmp, deployment="self-hosted", artifact="models/m1.safetensors",
+                            hashes=[{"alg": "SHA-256", "content": good}])
+            code, out = run("shadow", "--target", tmp)
+            self.assertEqual(code, 0, out)
+            weights.write_bytes(b"weights-tampered")
+            code, out = run("shadow", "--target", tmp)
+            self.assertEqual(code, 1, out)
+            self.assertIn("does not match its declared SHA-256 digest", out)
+
+    def test_bad_digest_or_outside_path_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            write_model_bom(tmp, deployment="self-hosted", hashes=[{"alg": "MD5", "content": "0" * 32}])
+            code, out = run("shadow", "--target", tmp)
+            self.assertEqual(code, 1, out)
+            self.assertIn("no SHA-256 or stronger digest", out)
+        with tempfile.TemporaryDirectory() as tmp:
+            write_model_bom(tmp, deployment="self-hosted", artifact="../outside.bin",
+                            hashes=[{"alg": "SHA-256", "content": "a" * 64}])
+            code, out = run("shadow", "--target", tmp)
+            self.assertEqual(code, 1, out)
+            self.assertIn("outside the repository", out)
+
+
 class InitTests(unittest.TestCase):
     """Threat model TM-06/TM-07: init must not clobber files, and its hooks must run."""
 

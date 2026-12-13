@@ -1190,6 +1190,57 @@ def cmd_audit(root_dir: Path, target_dir: Path = None, sarif_file: str = None, e
     return 0
 
 
+# B-27 / ADR-0019: a model in the AI-BoM must be pinned to something checkable.
+_DIGEST_LEN = {"SHA-256": 64, "SHA-384": 96, "SHA-512": 128, "SHA3-256": 64, "SHA3-384": 96, "SHA3-512": 128}
+_HASHLIB_NAME = {"SHA-256": "sha256", "SHA-384": "sha384", "SHA-512": "sha512",
+                 "SHA3-256": "sha3_256", "SHA3-384": "sha3_384", "SHA3-512": "sha3_512"}
+_FLOATING_VERSIONS = {"", "latest", "default", "stable", "current", "main", "master", "head"}
+
+
+def _file_digest(path: Path, alg: str) -> str:
+    h = hashlib.new(_HASHLIB_NAME[alg])
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def model_pin_findings(component: dict, props: dict, governance_root: Path) -> list:
+    """Hosted API models need a fixed version; self-hosted models need a digest that matches the file."""
+    name = component.get("name", "unnamed")
+    out = []
+    deployment = str(props.get("trisuella:deployment", "")).strip().lower()
+    if deployment == "hosted-api":
+        version = str(component.get("version", "")).strip()
+        if version.lower() in _FLOATING_VERSIONS or "latest" in version.lower():
+            out.append(("ai-bom.json", 1, "HIGH", "TRISU-SHADOW-04",
+                        f"Model '{name}' is a hosted API model without a fixed version (got '{version or 'none'}'); "
+                        f"pin the dated model ID"))
+        return out
+    hashes = [h for h in component.get("hashes", []) if isinstance(h, dict)]
+    good = [h for h in hashes
+            if str(h.get("alg", "")).upper() in _DIGEST_LEN
+            and re.fullmatch(r"[0-9a-fA-F]{%d}" % _DIGEST_LEN[str(h.get("alg", "")).upper()], str(h.get("content", "")))]
+    if not good:
+        why = "no deployment declared, so it is treated as self-hosted" if not deployment else "self-hosted"
+        out.append(("ai-bom.json", 1, "HIGH", "TRISU-SHADOW-04",
+                    f"Model '{name}' has no SHA-256 or stronger digest in 'hashes' ({why}); add the weights' digest, "
+                    f"or set trisuella:deployment to hosted-api"))
+        return out
+    artifact = str(props.get("trisuella:artifact_path", "")).strip()
+    if artifact:
+        path = (governance_root / artifact).resolve()
+        if not path.is_relative_to(governance_root.resolve()):
+            out.append(("ai-bom.json", 1, "HIGH", "TRISU-SHADOW-04",
+                        f"Model '{name}' artifact_path points outside the repository"))
+        elif path.is_file():
+            alg = str(good[0]["alg"]).upper()
+            if _file_digest(path, alg) != str(good[0]["content"]).lower():
+                out.append(("ai-bom.json", 1, "CRITICAL", "TRISU-SHADOW-04",
+                            f"Model '{name}' file {artifact} does not match its declared {alg} digest"))
+    return out
+
+
 def cmd_shadow(root_dir: Path, target_dir: Path = None, sarif_file: str = None, extra_exclude=None, ocsf_file: str = None,
               policy_dir: Path = None) -> int:
     """Comprehensive Shadow AI audit, model whitelisting, and Code-to-BOM reconciliation."""
@@ -1244,6 +1295,7 @@ def cmd_shadow(root_dir: Path, target_dir: Path = None, sarif_file: str = None, 
                     approval_ref = props.get("trisuella:approval_ref") or props.get("trisuella:approval_ticket")
                     if not approval_ref:
                         findings.append(("ai-bom.json", 1, "HIGH", "TRISU-SHADOW-04", f"Model '{cname}' missing formal governance approval reference (trisuella:approval_ref)"))
+                    findings.extend(model_pin_findings(c, props, governance_root))
 
             print(f"  {Colors.GREEN}✓{Colors.RESET} Verified {len(components)} declared AI components ({ml_count} ML model cards).")
         except Exception as e:
@@ -1587,7 +1639,8 @@ def cmd_bom(root_dir: Path = None, output_file: str = "ai-bom.json") -> int:
                 "properties": [
                     {"name": "trisuella:sanctioned_status", "value": "approved"},
                     {"name": "trisuella:approval_ref", "value": "SEC-AI-2026-088"},
-                    {"name": "trisuella:data_classification_limit", "value": "Confidential"}
+                    {"name": "trisuella:data_classification_limit", "value": "Confidential"},
+                    {"name": "trisuella:deployment", "value": "hosted-api"}
                 ]
             },
             {

@@ -181,6 +181,17 @@ trisu audit --target . --policy-dir .trisuella-policy
 - The AI-BoM still comes from the pull request, so a change that adds a model declares it in the same pull request.
 - A pull request can still edit the workflow file. Make the gate a required status check in branch protection, and keep `.github/workflows/` under CODEOWNERS.
 
+#### Pinning models in the AI-BoM
+`trisu shadow` checks that each model in `ai-bom.json` names exactly what was approved (ADR-0019):
+```json
+{"type": "machine-learning-model", "name": "support-bot", "version": "claude-sonnet-4-5-20250929",
+ "supplier": {"name": "Anthropic"},
+ "properties": [{"name": "trisuella:deployment", "value": "hosted-api"}, ...]}
+```
+- `hosted-api` models need a fixed model ID in `version`; `latest` and similar fail.
+- `self-hosted` models, and models with no deployment declared, need `"hashes": [{"alg": "SHA-256", "content": "<digest>"}]`.
+- Add `trisuella:artifact_path` when the weights are in the repository, and `shadow` re-hashes the file.
+
 #### Scan limits
 - A code file over 5 MB is not scanned and blocks the gate as an incomplete scan, which cannot be waived. Such files are almost always generated: exclude their directory with `--exclude-dir`.
 - Lockfiles, data files and prose are checked for credentials line by line, whatever their size.

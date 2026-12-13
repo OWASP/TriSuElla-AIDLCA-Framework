@@ -26,6 +26,7 @@ Status uses the project's ADR vocabulary: Proposed, Designed, Approved, In devel
 | **OCSF 1.10.0 export (`--ocsf`)** | One Detection Finding event per finding, JSON Lines, with run ID and policy version; checked against the schema's required attributes in tests, not a full schema validator | **Tested** |
 | **Base-branch policy (`--policy-dir`)** | On pull requests, config and waivers come from the base branch, so a pull request cannot waive its own findings (ADR-0018); a pull request can still edit the workflow file | **Tested** |
 | **Scan limits** | Code files over 5 MB block as an incomplete scan (exclude generated directories); data files are streamed; CI job stops after 15 minutes | **Tested** |
+| **Model pinning in the AI-BoM (`shadow`)** | Hosted models need a fixed version; self-hosted models a SHA-256+ digest, re-checked against the file when it is in the repo (ADR-0019) | **Tested** |
 
 ---
 
