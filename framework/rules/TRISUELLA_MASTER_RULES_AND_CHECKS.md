@@ -152,7 +152,7 @@ $$\textbf{TRUST} \longrightarrow \textbf{VERIFY} \longrightarrow \textbf{CONTROL
 ---
 
 ## 🤖 Section 3: AI & Agentic Security (TRISU-SEC)
-*AI-Native Risks: OWASP Top 10 for LLM Applications (2025 Standard) & NIST.IR.8596 Alignment*
+*AI-Native Risks: OWASP Top 10 for LLM Applications (2025 Standard) & NIST AI 600-1 Alignment*
 
 | TRISU-SEC / AGENT Rule | OWASP Top 10 for LLM Applications (2025) Mapping |
 | :--- | :--- |
@@ -160,7 +160,7 @@ $$\textbf{TRUST} \longrightarrow \textbf{VERIFY} \longrightarrow \textbf{CONTROL
 | SEC-07, SEC-13, DATA-01 | LLM02 – Sensitive Information Disclosure |
 | SEC-18, OSS-01..06, SHADOW-01 | LLM03 – Supply Chain |
 | SEC-09, SEC-10, DLIT-04 | LLM04 – Data and Model Poisoning |
-| SEC-06, SEC-22, ZTC-04 | LLM05 – Insecure Output Handling |
+| SEC-06, SEC-22, ZTC-04 | LLM05:2025 – Improper Output Handling |
 | SEC-03, AIAM-02, MCP-02 | LLM06 – Excessive Agency |
 | SEC-02, TOOL-02 | LLM07 – System Prompt Leakage |
 | DLIT-03, SHADOW-06, SEC-10 | LLM08 – Vector and Embedding Weaknesses |
@@ -946,7 +946,7 @@ The framework includes specialized tooling to visualize and enforce governance i
 ---
 
 ## 🧭 Section 28: NIST AI Risk Management & GenAI Profile (AIRMF)
-*NIST AI 100-1 (GOVERN, MAP, MEASURE, MANAGE) and NIST.IR.8596 Generative AI Profile*
+*NIST AI 100-1 (GOVERN, MAP, MEASURE, MANAGE) and NIST AI 600-1 Generative AI Profile*
 
 - **TRISU-AIRMF-01 [CRITICAL]**: **Cultivating AI Risk Governance (GOVERN 1.1–1.6)**. Documented AI governance structures, transparent risk tolerances, and named AI Risk Stewards committed to repo.
     - *Verification*: AI Governance Charter committed and signed by designated AI Risk Owner.
@@ -956,7 +956,7 @@ The framework includes specialized tooling to visualize and enforce governance i
     - *Verification*: CI evaluation report with passing bias, drift, and performance thresholds.
 - **TRISU-AIRMF-04 [HIGH]**: **Risk Treatment & Residual Risk Management (MANAGE 1.1–4.2)**. Defense-in-depth mitigations (guardrails, sandboxing, rate limits) with operational circuit breakers.
     - *Verification*: Active Risk Mitigation Register mapping each identified risk to an operational control.
-- **TRISU-AIRMF-05 [CRITICAL]**: **GenAI Risk Mitigation & Content Integrity (NIST.IR.8596)**. Multi-stage prompt injection isolation, SoR hallucination grounding, L7 toxic output filters, and C2PA synthetic content watermarking.
+- **TRISU-AIRMF-05 [CRITICAL]**: **GenAI Risk Mitigation & Content Integrity (NIST AI 600-1)**. Multi-stage prompt injection isolation, SoR hallucination grounding, L7 toxic output filters, and C2PA synthetic content watermarking.
     - *Verification*: Automated red-teaming test harness confirming 0 bypasses on safety guardrails.
 - **TRISU-AIRMF-06 [HIGH]**: **Empirical Red Teaming & Continuous Validation**. Pre-release adversarial testing batteries (PyRIT, Garak, promptfoo) covering jailbreaks, prompt leakage, and unauthorized tool calls.
     - *Verification*: Signed Adversarial Evaluation Dossier attached to the release manifest.

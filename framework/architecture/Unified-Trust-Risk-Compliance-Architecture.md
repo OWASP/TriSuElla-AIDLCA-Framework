@@ -101,7 +101,7 @@ TriSuElla treats AI governance not as a static policy, but as an unbroken contin
 $$\text{Governance} \longrightarrow \text{Risk} \longrightarrow \text{Security} \longrightarrow \text{Safety} \longrightarrow \text{Privacy} \longrightarrow \text{Compliance} \longrightarrow \text{Continuous Validation}$$
 
 - **NIST AI RMF 1.0 (NIST AI 100-1)**: Core functions: GOVERN (1.1–1.6), MAP (1.1–1.5), MEASURE (1.1–2.11), and MANAGE (1.1–4.2).
-- **NIST Generative AI Profile (NIST.IR.8596, 2025)**: Specific mitigations for 12 GenAI risks (hallucinations, bias, prompt injection, copyright infringement).
+- **NIST Generative AI Profile (NIST AI 600-1, 2024)**: Specific mitigations for 12 GenAI risks (hallucinations, bias, prompt injection, copyright infringement).
 - **EU AI Act (Regulation EU 2024/1689)**: Mandatory requirements for High-Risk AI Systems (Articles 9–15, Annex IV Technical Dossier, Post-Market Monitoring).
 - **OECD AI Principles**: Trustworthy AI principles: human-centered values, transparency, robustness, and accountability.
 - **AI Incident Management**: Rapid response protocol for model malfunction, toxic generation, or autonomous agent deviation.
@@ -120,7 +120,7 @@ TriSuElla moves the conversation from *"Are you compliant?"* to:
   - `LLM02`: Sensitive Information Disclosure & Extraction
   - `LLM03`: Supply Chain Vulnerabilities & Tainted Packages
   - `LLM04`: Data and Model Poisoning
-  - `LLM05`: Insecure Output Handling & Indirect Exploits
+  - `LLM05:2025`: Improper Output Handling & Indirect Exploits
   - `LLM06`: Excessive Agency & Uncontrolled Autonomy
   - `LLM07`: System Prompt Leakage & IP Extraction
   - `LLM08`: Vector and Embedding Weaknesses

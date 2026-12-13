@@ -1,7 +1,7 @@
 # TRISU-ZTC: Zero Trust Code Principles & Auditing Rules
 
 > **Pillar**: TILLIT (Trust & Zero-Trust) | **Version**: 3.0 | **Author**: Bhaskar Puppala (PATEL)  
-> **Standard**: Application-Level Zero Trust Architecture & In-Code Invariants (NIST SP 800-207 / OWASP ASVS 4.0 / CISA ZTMM)
+> **Standard**: Application-Level Zero Trust Architecture & In-Code Invariants (NIST SP 800-207 / OWASP ASVS 5.0 / CISA ZTMM)
 
 ---
 

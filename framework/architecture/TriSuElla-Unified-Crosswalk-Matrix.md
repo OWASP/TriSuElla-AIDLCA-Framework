@@ -36,12 +36,12 @@ This crosswalk provides the comprehensive multi-framework mapping for the **OWAS
 | **COBIT** | Enterprise IT governance and alignment with business risk | **Executive risk dashboarding, policy versioning, and compliance traceability (`TRI`).** |
 | **CSA CCM v4** | Cloud Controls Matrix across 17 cloud domains | **Multi-cloud CSPM and cloud security zone auditing across AWS/Azure/GCP/Alibaba/OCI (`SU`).** |
 | **NIST AI RMF 1.0** | GOVERN → MAP → MEASURE → MANAGE AI risks | **AI risk identification, quantitative metric evaluation, and continuous validation (`ELLA`).** |
-| **NIST GenAI Profile (IR 8596)** | Generative AI risk mitigations: hallucinations, prompt injection, copyright | **Empirical red teaming, prompt sandboxing, output classification, and watermarking (`SU` + `ELLA`).** |
+| **NIST GenAI Profile (AI 600-1)** | Generative AI risk mitigations: hallucinations, prompt injection, copyright | **Empirical red teaming, prompt sandboxing, output classification, and watermarking (`SU` + `ELLA`).** |
 | **EU AI Act (2024/1689)** | High-risk AI classification, Annex IV technical dossiers, CE conformity, human oversight | **Compliance assessment, technical dossier compilation, and emergency stop enforcement (`TRI` + `ELLA`).** |
 | **OECD AI Principles** | Human-centered values, transparency, explainability, security | **Demographic parity testing, model card generation, and transparent disclosure (`TRI`).** |
 | **OWASP Top 10 for LLM Applications (2025)** | LLM01 Prompt Injection through LLM10 Unbounded Consumption | **Technical security testing, Semantic WAF filtering, and attack simulation (`SU` + `ELLA`).** |
 | **OWASP Agentic AI Security** | Autonomous delegation, tool sandboxing, excessive agency, memory isolation | **Agentic IAM (RFC 8693), tool-use ACLs, ephemeral sandboxes, and HITL gates (`SU`).** |
-| **OWASP ASVS v4.0** | Comprehensive application security verification | **Static AST analysis, Zero Trust Code invariants, and parameterized execution (`SU`).** |
+| **OWASP ASVS 5.0** | Comprehensive application security verification | **Static AST analysis, Zero Trust Code invariants, and parameterized execution (`SU`).** |
 | **OWASP API Security Top 10 (2023)** | BOLA, Broken Auth, BOPLA, SSRF, Unsafe API Consumption | **Server-side authorization invariants, JWT signature gating, and SSRF defense (`SU`).** |
 | **MITRE ATT&CK & MITRE ATLAS** | Threat landscape for conventional enterprise and AI/ML systems | **Adversary emulation, attack surface minimization, and threat detection correlation (`ELLA`).** |
 | **SLSA Level 2+ & Sigstore** | Software supply chain integrity, provenance, and image signing | **Cryptographic container signing, Cosign verification, and build attestation (`TRI`).** |

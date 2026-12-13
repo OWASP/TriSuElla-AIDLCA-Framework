@@ -73,7 +73,7 @@
 | `TRISU-AIRMF-02` | HIGH | Contextual AI Asset & Impact Mapping (MAP 1.1–1.5) | Not scanner-enforced | - |
 | `TRISU-AIRMF-03` | CRITICAL | Quantitative Metric Evaluation, Bias & Drift (MEASURE 1.1–2.11) | Not scanner-enforced | - |
 | `TRISU-AIRMF-04` | HIGH | Risk Treatment & Residual Risk Management (MANAGE 1.1–4.2) | Not scanner-enforced | - |
-| `TRISU-AIRMF-05` | CRITICAL | GenAI Risk Mitigation & Content Integrity (NIST.IR.8596) | Not scanner-enforced | - |
+| `TRISU-AIRMF-05` | CRITICAL | GenAI Risk Mitigation & Content Integrity (NIST AI 600-1) | Not scanner-enforced | - |
 | `TRISU-AIRMF-06` | HIGH | Empirical Red Teaming & Continuous Validation | Not scanner-enforced | - |
 
 ### TRISU-API

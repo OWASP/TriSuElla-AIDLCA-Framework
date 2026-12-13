@@ -7,19 +7,19 @@
 
 ---
 
-## 📈 Progress & Implementation Milestones (v3.4.0 Institutionalized & CI-Verified)
+## 📈 Rule documentation status (v3.4.0)
 
-The framework has attained **100% completion** across all 33 governance families and automated enforcement tools:
+All 33 families have documented rules. Documented is not enforced: the scanner detects **18 of 237 rules (7.6%)**, and the rest are enforced by process. See the [enforcement map](ENFORCEMENT-MAP.md) for the per-rule status.
 
-| Domain & Invariant Category | Rule Count | Scope & Standards | Progress |
+| Domain & Invariant Category | Rule Count | Scope & Standards | Rules documented |
 | :--- | :---: | :--- | :---: |
-| **System Security Baseline (`TRISU-BASE`)** | 15 | OWASP Top 10 (2026), API security, encryption | 100% |
-| **AI & Agentic Security (`TRISU-SEC`)** | 22 | OWASP Top 10 for LLM Applications (2025 Standard), Agentic Top 20, Video KYC | 100% |
+| **System Security Baseline (`TRISU-BASE`)** | 15 | OWASP Top 10:2025, API security, encryption | 100% |
+| **AI & Agentic Security (`TRISU-SEC`)** | 22 | OWASP Top 10 for LLM Applications (2025 Standard), OWASP Top 10 for Agentic Applications 2026, Video KYC | 100% |
 | **Data Literacy & Integrity (`TRISU-DLIT`)** | 8 | Provenance attestation, vector retrieval ACL, air-gap PII defense | 100% |
 | **Shadow AI & Model Discovery (`TRISU-SHADOW`)**| 6 | AST & regex scan, AI-BOM reconciliation, Gateway bypass gate | 100% |
 | **Core GRC & ISMS (`TRISU-SOC2`/`ISMS`)** | 8 | SOC 2 Type II (CC6.1..CC8.1), ISO/IEC 27001:2022 ISMS Controls | 100% |
 | **AI Risk Management (`TRISU-AIRMF`)** | 6 | NIST AI RMF 1.0 (Govern, Map, Measure, Manage), GenAI Profile | 100% |
-| **Full-Spectrum AppSec (`TRISU-API`/`MOB`/`WEB`)**| 11 | OWASP API Security Top 10, Mobile Top 10, ASVS v4.0, CWE, CISA KEV | 100% |
+| **Full-Spectrum AppSec (`TRISU-API`/`MOB`/`WEB`)**| 11 | OWASP API Security Top 10, Mobile Top 10, ASVS 5.0, CWE, CISA KEV | 100% |
 | **Zero Trust Architecture & Code (`TRISU-TRUST`/`ZTC`)** | 22 | CISA ZT Model, NIST SP 800-207, 8 in-code AST invariants | 100% |
 | **Sensitive Data Security (`TRISU-DATA`)** | 10 | DPDPA (India), GDPR, HIPAA, L0–L4 Classification | 100% |
 | **Infrastructure & NTP Integrity (`TRISU-INFRA`)** | 16 | CIS Benchmarks, Cosign/SLSA container gates, NTP sync | 100% |

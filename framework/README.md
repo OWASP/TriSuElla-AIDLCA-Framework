@@ -34,7 +34,7 @@ CI regenerates it (`trisu map --check`), so it cannot drift from the code.
 
 ## 🏛️ Executive Overview
 
-The **TriSuElla-AIDLCA Framework** is the **Unified Control-and-Validation Layer** across conventional systems, GenAI applications, and autonomous multi-agent ecosystems. Rather than treating compliance and security as disjointed checklists, TriSuElla provides a unified architecture connecting **SOC 2, ISO/IEC 27001, NIST AI RMF (with GenAI Profile NIST.IR.8596), EU AI Act, DPDPA, and the OWASP suite (OWASP Top 10 for LLM Applications 2025, Agentic AI, API, Web, Mobile)**.
+The **TriSuElla-AIDLCA Framework** is the **Unified Control-and-Validation Layer** across conventional systems, GenAI applications, and autonomous multi-agent ecosystems. Rather than treating compliance and security as disjointed checklists, TriSuElla provides a unified architecture connecting **SOC 2, ISO/IEC 27001, NIST AI RMF (with GenAI Profile NIST AI 600-1), EU AI Act, DPDPA, and the OWASP suite (OWASP Top 10 for LLM Applications 2025, Agentic AI, API, Web, Mobile)**.
 
 ### The TriSuElla Operating Formula
 $$\text{Trust the component} \longrightarrow \text{Verify the component} \longrightarrow \text{Control its authority} \longrightarrow \text{Observe its behavior} \longrightarrow \text{Continuously validate the outcome}$$
@@ -140,7 +140,7 @@ All rules are consolidated in [TRISUELLA_MASTER_RULES_AND_CHECKS.md](rules/TRISU
 | Section | Domain / Rule Family | Checks | Primary Standards / Anchors |
 | :--- | :--- | :---: | :--- |
 | **0–1** | Framework Charter & Core LLMSecOps Lifecycle | 15 | STRIDE-AI, ISO 5259, Cosign, AI-BoM |
-| **2** | System Security Baseline (`TRISU-BASE`) | 15 | OWASP Top 10 (2026), API Security |
+| **2** | System Security Baseline (`TRISU-BASE`) | 15 | OWASP Top 10:2025, API Security |
 | **3** | AI & Agentic Security (`TRISU-SEC`) | 22 | OWASP Top 10 for LLM Applications (2025 Standard), Tool Sandboxing |
 | **4** | Zero Trust Architecture & Code (`TRISU-TRUST`/`ZTC`) | 22 | CISA ZT Maturity Model, NIST SP 800-207, ASVS |
 | **5** | Sensitive Data Security (`TRISU-DATA`) | 10 | DPDPA (India), GDPR, HIPAA, L0–L4 Classification |
@@ -155,8 +155,8 @@ All rules are consolidated in [TRISUELLA_MASTER_RULES_AND_CHECKS.md](rules/TRISU
 | **25** | **Shadow AI Discovery & Enforcement (`TRISU-SHADOW`)** | **6** | Shadow AI AST Scan, Gateway Bypass Defense, BOM Sync |
 | **26** | **Data Literacy & Integrity Governance (`TRISU-DLIT`)** | **8** | ISO 5259, Data Provenance, Vector ACL, Air-Gap Defense |
 | **27** | **Core Enterprise GRC: SOC 2 & ISO 27001 (`TRISU-SOC2`/`ISMS`)** | **8** | SOC 2 Type II (CC6.1..CC8.1), ISO/IEC 27001:2022 A.5..A.8 |
-| **28** | **AI Risk Management: NIST AI RMF (`TRISU-AIRMF`)** | **6** | NIST AI RMF 1.0 (Govern, Map, Measure, Manage), GenAI NIST.IR.8596 |
-| **29** | **Full-Spectrum AppSec Suite (`TRISU-API`/`MOB`/`WEB`)** | **11** | OWASP API Security Top 10, Mobile Top 10, ASVS v4.0, CWE, CISA KEV |
+| **28** | **AI Risk Management: NIST AI RMF (`TRISU-AIRMF`)** | **6** | NIST AI RMF 1.0 (Govern, Map, Measure, Manage), GenAI Profile NIST AI 600-1 |
+| **29** | **Full-Spectrum AppSec Suite (`TRISU-API`/`MOB`/`WEB`)** | **11** | OWASP API Security Top 10, Mobile Top 10, ASVS 5.0, CWE, CISA KEV |
 | **TOTAL**| **Consolidated Invariants (237 Unique Rules)** | **338** | **Mandatory Blocking for [CRITICAL]/[HIGH]** |
 
 ---

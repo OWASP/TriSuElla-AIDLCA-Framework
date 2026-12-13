@@ -1,8 +1,8 @@
-# TRISU-AIRMF: NIST AI RMF 1.0 & Generative AI Profile (NIST.IR.8596) Compliance Rules
+# TRISU-AIRMF: NIST AI RMF 1.0 & Generative AI Profile (NIST AI 600-1) Compliance Rules
 **Version**: 3.4.0 | **Pillars**: TILLIT, SISU, DUGNAD | **Status**: Mandatory AI Governance Extension
 
 ## Overview
-This extension implements the **National Institute of Standards and Technology (NIST) AI Risk Management Framework (AI RMF 1.0 / NIST AI 100-1)** and the **NIST Generative AI Profile (NIST.IR.8596, 2025)**.
+This extension implements the **National Institute of Standards and Technology (NIST) AI Risk Management Framework (AI RMF 1.0 / NIST AI 100-1)** and the **NIST Generative AI Profile (NIST AI 600-1, 2024)**.
 
 The framework organizes AI risk governance around the four core functions: **GOVERN**, **MAP**, **MEASURE**, and **MANAGE**, expanded with empirical Generative AI risk controls.
 
@@ -58,10 +58,10 @@ The framework organizes AI risk governance around the four core functions: **GOV
 
 ---
 
-## 🚦 Generative AI Profile Controls (NIST.IR.8596 2025)
+## 🚦 Generative AI Profile Controls (NIST AI 600-1, July 2024)
 
 ### Rule TRISU-AIRMF-05 [CRITICAL]: GenAI Risk Mitigation & Content Integrity
-**Standard Anchor**: NIST.IR.8596 (GenAI Profile) Actions GAI-1 to GAI-4.
+**Standard Anchor**: NIST AI 600-1 (GenAI Profile) suggested actions, organised by AI RMF function (GOVERN, MAP, MEASURE, MANAGE).
 **Rule**: Generative AI applications MUST enforce deterministic mitigations against GenAI-specific failure modes:
 - **Required Controls**:
   - **Prompt Injection Defense**: Multi-stage classification isolating user prompts from system instructions (`TRISU-SEC-02`).
@@ -74,7 +74,7 @@ The framework organizes AI risk governance around the four core functions: **GOV
 ---
 
 ### Rule TRISU-AIRMF-06 [HIGH]: Empirical Red Teaming & Continuous Validation
-**Standard Anchor**: NIST.IR.8596 Section 4 (Adversarial Testing & Evaluation).
+**Standard Anchor**: NIST AI 600-1 suggested actions for pre-deployment testing and AI red-teaming.
 **Rule**: Generative AI systems MUST undergo continuous adversarial testing (Red Teaming) covering jailbreak techniques, indirect prompt injections, and data extraction attempts before each major release.
 - **Required Controls**:
   - Automated adversarial execution using recognized toolkits (PyRIT, Garak, promptfoo).

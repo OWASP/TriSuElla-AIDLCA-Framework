@@ -12,9 +12,13 @@ To respect intellectual property, copyright, and prevent repository bloat, third
 - **NIST AI Risk Management Framework (AI RMF 1.0 / NIST SP 1270)**  
   *Publisher*: National Institute of Standards and Technology (NIST)  
   *URL*: [https://www.nist.gov/itl/ai-risk-management-framework](https://www.nist.gov/itl/ai-risk-management-framework)
-- **NIST Generative AI Profile (NIST IR 8596)**  
+- **NIST Generative AI Profile (NIST AI 600-1)**  
   *Publisher*: NIST  
-  *URL*: [https://doi.org/10.6028/NIST.IR.8596](https://doi.org/10.6028/NIST.IR.8596)
+  *URL*: [https://doi.org/10.6028/NIST.AI.600-1](https://doi.org/10.6028/NIST.AI.600-1)
+- **NIST Cyber AI Profile (NIST IR 8596, initial preliminary draft, Dec 2025)**  
+  *Publisher*: NIST  
+  *Note*: a cybersecurity profile for AI, not the Generative AI Profile. Cite as draft until final.  
+  *URL*: [https://doi.org/10.6028/NIST.IR.8596.iprd](https://doi.org/10.6028/NIST.IR.8596.iprd)
 - **ISO/IEC 42001:2023 (Artificial Intelligence Management System - AIMS)**  
   *Publisher*: International Organization for Standardization (ISO) / IEC  
   *URL*: [https://www.iso.org/standard/81230.html](https://www.iso.org/standard/81230.html)
@@ -47,7 +51,7 @@ To respect intellectual property, copyright, and prevent repository bloat, third
 - **OWASP Agentic AI Security Controls & Guidelines**  
   *Publisher*: OWASP Foundation  
   *URL*: [https://owasp.org/](https://owasp.org/)
-- **OWASP Application Security Verification Standard (ASVS v4.0)**  
+- **OWASP Application Security Verification Standard (ASVS 5.0)**  
   *Publisher*: OWASP Foundation  
   *URL*: [https://owasp.org/www-project-application-security-verification-standard/](https://owasp.org/www-project-application-security-verification-standard/)
 - **MITRE ATLAS™ (Adversarial Threat Landscape for Artificial-Intelligence Systems)**  

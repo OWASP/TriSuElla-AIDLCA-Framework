@@ -23,7 +23,7 @@ $$\textbf{TRUST} \longrightarrow \textbf{VERIFY} \longrightarrow \textbf{CONTROL
 
 ### The 9 Solution Layers
 - **Layer 1: Core Enterprise GRC & Compliance**: SOC 2 Type II, ISO/IEC 27001:2022, ISO/IEC 27701 (Privacy), ISO/IEC 42001 (AIMS), ISO/IEC 23894 (AI Risk), NIST CSF 2.0, NIST SP 800-53 Rev. 5, CIS Controls v8, COBIT, CSA CCM v4.
-- **Layer 2: AI Governance, Safety & Risk (Lifecycle Chain)**: NIST AI RMF 1.0, NIST GenAI Profile (NIST.IR.8596), EU AI Act (2024/1689), OECD AI Principles, AI Incident Mgmt, Model Inventory, Impact Assessments.
+- **Layer 2: AI Governance, Safety & Risk (Lifecycle Chain)**: NIST AI RMF 1.0, NIST GenAI Profile (NIST AI 600-1), EU AI Act (2024/1689), OECD AI Principles, AI Incident Mgmt, Model Inventory, Impact Assessments.
 - **Layer 3: Application & LLM/Agent Security (Empirical Resilience)**: OWASP Top 10 for LLM Applications (2025), OWASP Agentic AI Security, OWASP ASVS, OWASP API Security Top 10, OWASP SAMM, MITRE ATT&CK, MITRE ATLAS, CWE, CISA KEV.
 - **Layer 4: Software Supply-Chain Trust**: CycloneDX AI v1.6, SPDX v2.3, SLSA Level 2+, Sigstore / Cosign, in-toto attestation, hash-pinned lockfiles, license governance.
 - **Layer 5: Cloud & Infrastructure Posture**: CIS Benchmarks (AWS, Azure, GCP, Alibaba, OCI), KSPM, IaC pre-flight (Checkov/Trivy), Secrets Lifecycle (Vault), Zero Trust (NIST SP 800-207).

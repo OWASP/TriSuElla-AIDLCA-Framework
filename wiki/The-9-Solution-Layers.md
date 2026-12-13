@@ -45,7 +45,7 @@ Serves as the overarching institutional foundation across global governance, ris
 
 ### 2. Layer 2: AI Governance, Safety & Risk (Lifecycle Chain)
 Governs artificial intelligence systems across their entire lifecycle—from design, model vetting, data curation, training, to deployment and continuous telemetry.
-- **Mapped Standards**: NIST AI Risk Management Framework (AI RMF 1.0), NIST GenAI Profile (NIST.IR.8596), EU AI Act (Regulation 2024/1689), OECD AI Principles, AI Incident Management (ISO/IEC 42001 Cl. 8).
+- **Mapped Standards**: NIST AI Risk Management Framework (AI RMF 1.0), NIST GenAI Profile (NIST AI 600-1), EU AI Act (Regulation 2024/1689), OECD AI Principles, AI Incident Management (ISO/IEC 42001 Cl. 8).
 - **Key Enforcements**:
   - Comprehensive AI Model Cataloging & Lifecycle Stage tracking (`PLAN` → `DEVELOP` → `EVALUATE` → `DEPLOY` → `OPERATE` → `DECOMMISSION`).
   - Mandatory Algorithmic Impact Assessments (AIA) & Fundamental Rights Impact Assessments (FRIA) for High-Risk AI systems.
@@ -53,11 +53,11 @@ Governs artificial intelligence systems across their entire lifecycle—from des
 
 ### 3. Layer 3: Application & LLM/Agent Security (Empirical Resilience)
 Directly secures the application runtime, API surfaces, foundation model integrations, and autonomous agents against threat actors.
-- **Mapped Standards**: OWASP Top 10 for LLM Applications (2025 Standard), OWASP Agentic AI Security Guidelines, OWASP Application Security Verification Standard (ASVS v4.0), OWASP API Security Top 10, OWASP SAMM, MITRE ATT&CK, MITRE ATLAS, CWE Top 25, CISA Known Exploited Vulnerabilities (KEV).
+- **Mapped Standards**: OWASP Top 10 for LLM Applications (2025 Standard), OWASP Agentic AI Security Guidelines, OWASP Application Security Verification Standard (ASVS 5.0), OWASP API Security Top 10, OWASP SAMM, MITRE ATT&CK, MITRE ATLAS, CWE Top 25, CISA Known Exploited Vulnerabilities (KEV).
 - **Key Enforcements**:
   - Zero Trust Code (ZTC) AST scanning via `trisu audit` against raw SQL formatting, hardcoded secrets, and dynamic execution (`eval`, `pickle`).
   - Model Context Protocol (MCP) tool execution sandboxing and least-privilege scoping.
-  - Runtime input sanitization against Prompt Injections, Jailbreaks, and Insecure Output Handling.
+  - Runtime input sanitization against Prompt Injections, Jailbreaks, and Improper Output Handling.
 
 ### 4. Layer 4: Software Supply-Chain Trust
 Establishes end-to-end provenance and cryptographic verification across the software pipeline:

@@ -244,7 +244,7 @@ The framework enforces **338 consolidated checks** across 33 sections with **237
 
 | Extension / Domain | Rules | What It Covers | Primary Standards |
 |---|---|---|---|
-| **Security Baseline** | 15 | Encryption, access control, input validation, supply chain, authentication, HTTP security headers, logging, misconfiguration prevention | OWASP Top 10 (2026) |
+| **Security Baseline** | 15 | Encryption, access control, input validation, supply chain, authentication, HTTP security headers, logging, misconfiguration prevention | OWASP Top 10:2025 |
 | **AI / Agentic / ML Security** | 11 | Prompt injection, secure agent tool use, memory guardrails, LLM I/O validation, model poisoning, RAG security, AI-Driven Collusion, Model-on-Model risks, Video KYC Deepfake Detection [CRITICAL] | OWASP Top 10 for LLM Applications (2025 Standard) |
 | **Privacy + Secure + Safety by Design** | 10 | Data minimization, purpose limitation, privacy-by-default, data subject rights, retention, secure architecture, fail-safe defaults, misuse scenarios, human oversight | GDPR Art. 25, NIST SP 800-160 |
 | **Cloud Security & Multi-Cloud CSPM** | 24 | Part A: 10 platform-agnostic cloud rules; Part B: 14 multi-cloud CSPM auditing standards (KSPM, DSPM, AI-CSPM/CWPP, CIEM, Edge WAF, Shift-Left IaC, WORM, HSM, Sovereignty) across AWS, Azure, GCP, Alibaba Cloud, and OCI | CIS Level 2, NIST SP 800-53, ISO 27001 |
@@ -253,8 +253,8 @@ The framework enforces **338 consolidated checks** across 33 sections with **237
 | **Zero Trust Architecture & Code** | 22 | Identity, continuous authorization, device trust, micro-segmentation, ZT for AI agents, policy-as-code, and 8 in-code invariants (TRISU-ZTC-01..08) | CISA ZT Maturity Model, NIST SP 800-207, ASVS |
 | **Compliance Mapping & BFSI** | 41 | DPDPA India (8 rules COMP-DPDPA-01-08), India BFSI (7 rules CERT-In 6h, 5y Retention, .bank.in), PCI-DSS v4, HIPAA, GDPR | DPDPA 2023, RBI Cyber Resilience, PCI-DSS |
 | **Core Enterprise GRC: SOC 2 & ISO 27001** | 8 | SOC 2 Type II criteria CC6.1..CC8.1 (`TRISU-SOC2-01..04`), ISO/IEC 27001:2022 ISMS Controls A.5..A.8 (`TRISU-ISMS-01..04`) | AICPA SOC 2 Type II, ISO/IEC 27001:2022 |
-| **AI Risk Management (NIST AI RMF)** | 6 | NIST AI RMF 1.0 GOVERN, MAP, MEASURE, MANAGE (`TRISU-AIRMF-01..04`), GenAI Profile NIST.IR.8596 (`TRISU-AIRMF-05`), Red Teaming (`TRISU-AIRMF-06`) | NIST AI 100-1, NIST.IR.8596 |
-| **Full-Spectrum AppSec Suite** | 11 | OWASP API Security Top 10 (`TRISU-API-01..05`), Mobile Top 10 (`TRISU-MOB-01..03`), Web & ASVS v4.0 (`TRISU-WEB-01..03`) | OWASP ASVS v4.0, API Top 10, Mobile Top 10 |
+| **AI Risk Management (NIST AI RMF)** | 6 | NIST AI RMF 1.0 GOVERN, MAP, MEASURE, MANAGE (`TRISU-AIRMF-01..04`), GenAI Profile NIST AI 600-1 (`TRISU-AIRMF-05`), Red Teaming (`TRISU-AIRMF-06`) | NIST AI 100-1, NIST AI 600-1 |
+| **Full-Spectrum AppSec Suite** | 11 | OWASP API Security Top 10 (`TRISU-API-01..05`), Mobile Top 10 (`TRISU-MOB-01..03`), Web & ASVS 5.0 (`TRISU-WEB-01..03`) | OWASP ASVS 5.0, API Top 10, Mobile Top 10 |
 | **Data Literacy & Integrity (TRISU-DLIT)** | 8 | Training/RAG dataset provenance, production data air-gap defense, vector context pre-retrieval ACL, data profiling/drift monitoring, machine unlearning, differential privacy, consent attestation, vector poisoning defense | ISO 5259, DPDPA 2023, EU AI Act |
 | **Shadow AI & Model Discovery (TRISU-SHADOW)** | 6 | AST & regex scan, CycloneDX AI-BOM model reconciliation, GenAI Gateway bypass detection, supplier whitelisting, prompt egress sanitization | Shadow AI Governance, NIST AI RMF |
 | **Property-Based Testing** | 10 | Round-trip, invariant, idempotency, oracle, stateful testing, generator quality, shrinking, reproducibility, framework selection | Property-based testing standards |
@@ -430,8 +430,8 @@ Ready-to-use prompts for every stage of the TRISUELLA-AIDLCA workflow. Copy, fil
 - **The TRI-SU-ELLA Engine Triad** — Formalized TRI (Trust: Identity, Provenance, Supply Chain, Governance), SU (Secure: Cybersecurity, AppSec, CloudSec, LLM/Agent/Data Security), and ELLA (Evaluate-Learn-Look-Act: Risk, Red Teaming, Continuous Telemetry, Evidence, Remediation, Independent Validation).
 - **Universal Operating Formula** — Codified: `TRUST → VERIFY → CONTROL → OBSERVE → VALIDATE`.
 - **Core Enterprise GRC Extension (`TRISU-SOC2`/`ISMS`)** — Codified 8 rules covering SOC 2 Type II trust criteria (`TRISU-SOC2-01..04`) and ISO/IEC 27001:2022 ISMS Annex A controls (`TRISU-ISMS-01..04`).
-- **AI Risk Management Extension (`TRISU-AIRMF`)** — Codified 6 rules covering NIST AI RMF 1.0 (GOVERN, MAP, MEASURE, MANAGE), GenAI Profile (NIST.IR.8596), and continuous red teaming.
-- **Full-Spectrum AppSec Suite (`TRISU-API`/`MOB`/`WEB`)** — Codified 11 rules covering OWASP API Security Top 10 (`TRISU-API-01..05`), Mobile Top 10 (`TRISU-MOB-01..03`), and Web ASVS v4.0 (`TRISU-WEB-01..03`).
+- **AI Risk Management Extension (`TRISU-AIRMF`)** — Codified 6 rules covering NIST AI RMF 1.0 (GOVERN, MAP, MEASURE, MANAGE), GenAI Profile (NIST AI 600-1), and continuous red teaming.
+- **Full-Spectrum AppSec Suite (`TRISU-API`/`MOB`/`WEB`)** — Codified 11 rules covering OWASP API Security Top 10 (`TRISU-API-01..05`), Mobile Top 10 (`TRISU-MOB-01..03`), and Web ASVS 5.0 (`TRISU-WEB-01..03`).
 - **Unified Crosswalk Matrix & Architecture Blueprint** — Published comprehensive architecture blueprints and multi-standard crosswalk matrices in `framework/architecture/`.
 - **Automated CLI Matrix Inspection (`trisu matrix`)** — Added terminal command visualizing the 9 solution layers and TRI-SU-ELLA engine crosswalks.
 - **Master Rulebook Inventory** — Recalibrated full master rules specification to **338 consolidated checks** across **33 domains** and **237 unique rules**.
