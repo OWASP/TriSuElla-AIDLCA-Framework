@@ -12,3 +12,17 @@ The gate preaches fail-closed (TRISU-ZTC-04) but `trisu_validator.py` swallows p
 
 ## Acceptance criteria
 - Tests: syntax-error Python file produces a finding; expired waiver fails; valid waiver suppresses and is reported in SARIF as suppressed.
+
+## Amendment 1 (2026-12-13): as built on branch `arch/p0-fixes`, not yet merged
+- **Implementation status:** Tested locally (patches 0004 and 0011). Decision still Proposed until the maintainer approves.
+- **Finding ID:** integrity findings use `TRISU-ZTC-04` (fail-closed execution) instead of a new `TRISU-GATE` ID, so no new rule enters the rulebook.
+- **Format: JSON, not YAML.** The file is `trisuella.waivers.json`. The CLI has no dependencies and supports Python 3.9+, which has no YAML or TOML parser in the standard library. Alternatives rejected: a hand-written YAML subset parser (parser bugs become gate bypasses); a PyYAML dependency (breaks the zero-dependency promise).
+- **Fields:** `rule`, `path` (glob, relative to the scanned repo root), `reason`, `approved_by`, `expires` (YYYY-MM-DD) required; `line`, `ticket` optional.
+- **Behavior:**
+  - Waived findings do not block, are printed, and appear in SARIF with `suppressions` (kind `external`, justification).
+  - Expired waivers re-enforce the finding and add a HIGH finding.
+  - Any malformed entry rejects the whole file (fail-closed).
+  - Unused waivers print a warning.
+- **Limits:** expiry at most 365 days ahead. `TRISU-ZTC-03` (exposed secrets) cannot be waived: a leaked credential is rotated, not accepted. Scan-integrity findings (scan incomplete, outside-root symlink, waiver errors) cannot be waived.
+- **Residual risk:** a pull request can add its own waiver. Mitigations: CODEOWNERS on the waiver file (patch 0009) and, later, reading the waiver file from the base branch in CI (B-22).
+- **Open question for the maintainer:** is 365 days the right ceiling? 90 days is common for security exceptions.
