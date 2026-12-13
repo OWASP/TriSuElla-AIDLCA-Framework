@@ -195,6 +195,7 @@ trisu audit --target . --sarif trisuella-audit.sarif --ocsf trisuella-audit.ocsf
 - `unmapped.trisuella.policy_version` is a sha256 over the `trisuella.config.yaml` and `trisuella.waivers.json` that were applied (the base branch's with `--policy-dir`), so you can tell which policy produced a finding.
 - Waived findings are sent with `status_id` 3 (Suppressed) and the waiver in `comment`.
 - Secrets are redacted, exactly as in SARIF.
+- The SARIF file of the same run carries the same run ID and policy version in `runs[0].properties.trisuella`, so the two outputs can be joined.
 - TriSuElla ships no SIEM connectors (ADR-0017): point your SIEM's OCSF or JSON Lines ingestion at the file.
 
 ---

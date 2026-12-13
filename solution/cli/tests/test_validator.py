@@ -263,6 +263,19 @@ def read_ocsf(path):
 class OcsfTests(unittest.TestCase):
     """ADR-0017: findings as standard OCSF Detection Finding events."""
 
+    def test_sarif_and_ocsf_share_run_id_and_policy_version(self):
+        with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as out:
+            place(tmp, "shell_true.py.txt", "src/bad.py")
+            sarif, ocsf = Path(out) / "r.sarif", Path(out) / "r.jsonl"
+            run("audit", "--target", tmp, "--sarif", str(sarif), "--ocsf", str(ocsf))
+            sarif_run = json.loads(sarif.read_text(encoding="utf-8"))["runs"][0]
+            props = sarif_run["properties"]["trisuella"]
+            self.assertEqual(props["command"], "audit")
+            self.assertTrue(sarif_run["invocations"][0]["executionSuccessful"])
+            event = read_ocsf(ocsf)[0]
+            self.assertEqual(props["run_id"], event["metadata"]["correlation_uid"])
+            self.assertEqual(props["policy_version"], event["unmapped"]["trisuella"]["policy_version"])
+
     def assertValidEvent(self, e):
         for key in OCSF_REQUIRED:
             self.assertIn(key, e)

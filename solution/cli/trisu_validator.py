@@ -1084,7 +1084,7 @@ def cmd_oss(root_dir: Path, target_dir: Path = None, sarif_file: str = None, ocs
     _report_waived(waived)
 
     if sarif_file:
-        export_sarif(findings, sarif_file, root_dir, waived=waived)
+        export_sarif(findings, sarif_file, root_dir, waived=waived, command="oss", policy_root=policy_root)
     if ocsf_file:
         export_ocsf(findings, ocsf_file, "oss", policy_root, waived=waived, sarif_file=sarif_file)
 
@@ -1175,7 +1175,7 @@ def cmd_audit(root_dir: Path, target_dir: Path = None, sarif_file: str = None, e
     _report_waived(waived)
 
     if sarif_file:
-        export_sarif(open_findings, sarif_file, root_dir, waived=waived)
+        export_sarif(open_findings, sarif_file, root_dir, waived=waived, command="audit", policy_root=policy_root)
     if ocsf_file:
         export_ocsf(open_findings, ocsf_file, "audit", policy_root, waived=waived, sarif_file=sarif_file)
 
@@ -1277,7 +1277,7 @@ def cmd_shadow(root_dir: Path, target_dir: Path = None, sarif_file: str = None, 
     _report_waived(waived)
 
     if sarif_file:
-        export_sarif(findings, sarif_file, root_dir, waived=waived)
+        export_sarif(findings, sarif_file, root_dir, waived=waived, command="shadow", policy_root=policy_root)
     if ocsf_file:
         export_ocsf(findings, ocsf_file, "shadow", policy_root, waived=waived, sarif_file=sarif_file)
 
@@ -1326,9 +1326,18 @@ SARIF_RULES = [
 _RULE_NAMES = {r["id"]: r["name"] for r in SARIF_RULES}
 
 
-def export_sarif(findings: list, sarif_file: str, root_dir: Path, waived: list = None):
+# One ID per process, shared by the SARIF and OCSF output of the same run, so a SIEM can join them.
+RUN_ID = str(uuid.uuid4())
+
+
+def export_sarif(findings: list, sarif_file: str, root_dir: Path, waived: list = None,
+                 command: str = None, policy_root: Path = None):
     """Generates OASIS SARIF v2.1.0 output for GitHub Advanced Security and CI/CD tools."""
     rules_def = SARIF_RULES
+    run_props = {"trisuella": {"run_id": RUN_ID, "command": command,
+                               "policy_version": governance_digest(policy_root or root_dir)}}
+    invocation = {"executionSuccessful": True,
+                  "endTimeUtc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
 
     sarif_data = {
         "$schema": "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/master/Schemata/sarif-schema-2.1.0.json",
@@ -1342,6 +1351,8 @@ def export_sarif(findings: list, sarif_file: str, root_dir: Path, waived: list =
                     "rules": rules_def
                 }
             },
+            "invocations": [invocation],
+            "properties": run_props,
             "results": [
                 {
                     "ruleId": rule_id,
@@ -1400,7 +1411,7 @@ def export_ocsf(findings: list, ocsf_file: str, command: str, governance_root: P
                 waived: list = None, sarif_file: str = None) -> None:
     """Writes one OCSF Detection Finding (class 2004) per finding, as JSON Lines."""
     now_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
-    run_id = str(uuid.uuid4())
+    run_id = RUN_ID
     policy = governance_digest(governance_root)
     rows = [(f, None) for f in findings] + list(waived or [])
     with Path(ocsf_file).open("w", encoding="utf-8") as out:
