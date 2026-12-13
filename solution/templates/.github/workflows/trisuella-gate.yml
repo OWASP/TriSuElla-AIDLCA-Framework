@@ -10,6 +10,7 @@ jobs:
   trisuella-gate:
     name: "Enforce TriSuElla Gates"
     runs-on: ubuntu-latest
+    timeout-minutes: 15 # B-26: a hung or very slow scan fails instead of holding the runner
 
     permissions:
       contents: read

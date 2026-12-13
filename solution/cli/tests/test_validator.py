@@ -427,6 +427,41 @@ class PolicyDirTests(unittest.TestCase):
                     self.assertTrue(all("$POLICY_ARGS" in l for l in lines), cmd)
 
 
+class ScanLimitTests(unittest.TestCase):
+    """B-26: oversized code files block as an incomplete scan; large data files are still checked."""
+
+    def test_oversized_code_file_blocks_and_cannot_be_waived(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            big = Path(tmp) / "src" / "gen.py"
+            big.parent.mkdir()
+            big.write_text("x = 1\n" * (tv.MAX_CODE_FILE_BYTES // 6 + 10), encoding="utf-8")
+            write_waivers(tmp, waiver(rule="TRISU-ZTC-04", path="src/*.py"))
+            for cmd in ("audit", "shadow"):
+                with self.subTest(cmd=cmd):
+                    code, out = run(cmd, "--target", tmp)
+                    self.assertEqual(code, 1, out)
+                    self.assertIn("code-scan limit", out)
+
+    def test_excluding_the_directory_clears_it(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            big = Path(tmp) / "dist" / "bundle.js"
+            big.parent.mkdir()
+            big.write_text("var a=1;\n" * (tv.MAX_CODE_FILE_BYTES // 9 + 10), encoding="utf-8")
+            code, out = run("audit", "--target", tmp, "--exclude-dir", "dist")
+            self.assertEqual(code, 0, out)
+
+    def test_large_data_file_is_streamed_and_still_checked(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            lock = Path(tmp) / "package-lock.json"
+            with lock.open("w", encoding="utf-8") as fh:
+                fh.write('{"a": 1}\n' * (tv.MAX_CODE_FILE_BYTES // 9 + 10))
+                fh.write('{"key": "' + AWS_KEY + '"}\n')
+            code, out = run("audit", "--target", tmp)
+            self.assertEqual(code, 1, out)
+            self.assertIn("TRISU-ZTC-03", out)
+            self.assertNotIn(AWS_KEY, out)
+
+
 class InitTests(unittest.TestCase):
     """Threat model TM-06/TM-07: init must not clobber files, and its hooks must run."""
 

@@ -686,6 +686,27 @@ def _scan_incomplete(rel_path: str, err: Exception) -> tuple:
             f"Scan incomplete (fail-closed): {type(err).__name__}: {str(err)[:80]}")
 
 
+MAX_CODE_FILE_BYTES = 5 * 1024 * 1024  # B-26: bounds memory and time per file
+
+
+def oversize_finding(fpath: Path, root_dir: Path):
+    """A code file over the limit is reported as an incomplete scan, never skipped silently.
+
+    Code over 5 MB is almost always generated or minified; exclude its directory with
+    --exclude-dir (visible in the workflow) rather than raising the limit."""
+    try:
+        size = fpath.stat().st_size
+    except OSError as err:
+        rel = str(fpath.relative_to(root_dir)) if fpath.is_relative_to(root_dir) else str(fpath)
+        return _scan_incomplete(rel, err)
+    if size <= MAX_CODE_FILE_BYTES:
+        return None
+    rel = str(fpath.relative_to(root_dir)) if fpath.is_relative_to(root_dir) else str(fpath)
+    return (rel, 1, "HIGH", "TRISU-ZTC-04",
+            f"Scan incomplete (fail-closed): file is {size // (1024 * 1024)} MB, over the "
+            f"{MAX_CODE_FILE_BYTES // (1024 * 1024)} MB code-scan limit; exclude its directory if it is generated")
+
+
 def scan_file_for_ztc(fpath: Path, root_dir: Path) -> list:
     """Scans a file using hybrid AST and static regex patterns for ZTC and Data Literacy rules."""
     findings = []
@@ -885,15 +906,16 @@ def scan_file_for_secrets_only(fpath: Path, root_dir: Path) -> list:
     governance data files that skip the code rules (ADR-0012, threat model TM-01..03)."""
     findings = []
     rel_path = str(fpath.relative_to(root_dir)) if fpath.is_relative_to(root_dir) else str(fpath)
+    # Streamed line by line, so a large lockfile or data file is checked without loading it whole.
     try:
-        text = fpath.read_text(encoding="utf-8", errors="ignore")
+        with fpath.open("r", encoding="utf-8", errors="ignore") as handle:
+            for idx, line in enumerate(handle, 1):
+                for pattern, desc in SECRET_PATTERNS:
+                    m = pattern.search(line)
+                    if m and not is_placeholder(m.group(0)):
+                        findings.append((rel_path, idx, "CRITICAL", "TRISU-ZTC-03", redacted(desc, m.group(0))))
     except OSError as err:
         return [_scan_incomplete(rel_path, err)]
-    for idx, line in enumerate(text.splitlines(), 1):
-        for pattern, desc in SECRET_PATTERNS:
-            m = pattern.search(line)
-            if m and not is_placeholder(m.group(0)):
-                findings.append((rel_path, idx, "CRITICAL", "TRISU-ZTC-03", redacted(desc, m.group(0))))
     return findings
 
 
@@ -1137,6 +1159,10 @@ def cmd_audit(root_dir: Path, target_dir: Path = None, sarif_file: str = None, e
                 open_findings.extend(scan_file_for_secrets_only(fpath, root_dir))
                 continue
             if is_scannable(fname):
+                too_big = oversize_finding(fpath, root_dir)
+                if too_big:
+                    open_findings.append(too_big)
+                    continue
                 f_findings = scan_file_for_ztc(fpath, root_dir)
                 open_findings.extend(f_findings)
                 # Shadow AI & Code-to-BOM scanning
@@ -1238,6 +1264,10 @@ def cmd_shadow(root_dir: Path, target_dir: Path = None, sarif_file: str = None, 
                 continue
             if is_scannable(fname):
                 if is_self_or_data_file(fpath):
+                    continue
+                too_big = oversize_finding(fpath, root_dir)
+                if too_big:
+                    findings.append(too_big)
                     continue
                 f_findings = scan_file_for_shadow_ai(fpath, root_dir, declared_assets, config)
                 findings.extend(f_findings)

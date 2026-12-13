@@ -181,6 +181,11 @@ trisu audit --target . --policy-dir .trisuella-policy
 - The AI-BoM still comes from the pull request, so a change that adds a model declares it in the same pull request.
 - A pull request can still edit the workflow file. Make the gate a required status check in branch protection, and keep `.github/workflows/` under CODEOWNERS.
 
+#### Scan limits
+- A code file over 5 MB is not scanned and blocks the gate as an incomplete scan, which cannot be waived. Such files are almost always generated: exclude their directory with `--exclude-dir`.
+- Lockfiles, data files and prose are checked for credentials line by line, whatever their size.
+- The workflow template stops the gate job after 15 minutes, so a hung scan fails instead of passing.
+
 #### OCSF events for your SIEM or data lake
 `audit`, `shadow` and `oss` accept `--ocsf <file>` and write one [OCSF](https://schema.ocsf.io) 1.10.0 Detection Finding event (class 2004) per finding, one JSON object per line:
 ```bash
