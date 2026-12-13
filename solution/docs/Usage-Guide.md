@@ -99,7 +99,7 @@ Audits dependencies, lockfile hashes, open-source licenses, and AI-BoM attestati
 trisu oss [--dir <directory>] [--sarif trisuella-oss.sarif]
 ```
 - **Checks Performed**:
-  - `TRISU-OSS-01`: Cryptographic lockfile pinning (verifies exact versions and committed lockfiles).
+  - `TRISU-OSS-01`: Exact version pins in requirements files and a committed lockfile for every `pyproject.toml`, `Pipfile` and `package.json` in the tree (see [Running the OSS Supply Chain Auditor](#running-the-oss-supply-chain-auditor)).
   - `TRISU-OSS-03`: License governance (blocks copyleft contamination such as AGPL-3.0, SSPL, EUPL).
   - `TRISU-OSS-04`: Namespace typosquatting and dependency confusion defense.
   - `TRISU-OSS-05`: CycloneDX v1.6 AI-BoM structural and model card attestation validation.
@@ -425,12 +425,20 @@ Execute the dedicated OSS security scanner locally or in CI/CD:
 ```bash
 python solution/cli/trisu_validator.py oss
 ```
-This automatically verifies:
-1. Manifest version pinning in `requirements.txt`, `package.json`, and `pyproject.toml`.
-2. Committed lockfile presence (`package-lock.json`, `poetry.lock`, `go.sum`).
-3. Absence of prohibited copyleft licenses.
-4. Typosquatting package checks.
-5. Structural validity of the CycloneDX `ai-bom.json`.
+It checks every dependency manifest in the tree, not only the root. Folders in the default exclude list (`node_modules`, `.venv`, `venv`, `.git` and similar) are skipped.
+
+| Manifest | What is checked |
+|---|---|
+| `requirements*.txt`, any `.txt` in a `requirements/` folder | Every line pinned with `==` (no ranges, wildcards or bare names); editable VCS installs blocked; `--extra-index-url` blocked as dependency confusion (TRISU-OSS-04) |
+| `pyproject.toml` (PEP 621, PEP 735 groups, Poetry) | A committed `uv.lock`, `poetry.lock`, `pdm.lock` or `pylock.toml` when dependencies are declared; license field |
+| `Pipfile` | A committed `Pipfile.lock` |
+| `package.json` | A committed `package-lock.json`, `npm-shrinkwrap.json`, `pnpm-lock.yaml`, `yarn.lock` or `bun.lock` when dependencies are declared; license field |
+| `ai-bom.json` | CycloneDX structure and model approval properties (TRISU-OSS-05) |
+
+- A lockfile in a parent folder counts, so npm, pnpm and uv workspaces with one root lockfile pass.
+- A manifest that cannot be read or parsed blocks the gate as an incomplete scan, never a pass. Reading `pyproject.toml` needs Python 3.11+ or the `tomli` package; on older Python without `tomli` it is reported as incomplete.
+- When no manifest is found, the output says so, so an empty check is never mistaken for a clean one.
+- Not checked yet: lockfile contents and hashes, `go.mod`/`go.sum`, `Cargo.toml`, container images, known vulnerabilities. The typosquat list is a short fixed list, not a registry lookup.
 
 ---
 

@@ -872,5 +872,101 @@ class PrecisionTests(unittest.TestCase):
             self.assertIn("src/bad.py", uris)
             self.assertFalse(any(u.startswith("/") for u in uris), uris)
 
+class OssManifestTests(unittest.TestCase):
+    """Patch 0028: trisu oss checks every manifest in the tree and never passes what it cannot read."""
+
+    def oss(self, files):
+        with tempfile.TemporaryDirectory() as tmp:
+            for rel, text in files.items():
+                path = Path(tmp) / rel
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(text, encoding="utf-8")
+            return run("oss", "--target", tmp)
+
+    PYPROJECT = '[project]\nname = "x"\nversion = "1.0"\ndependencies = ["requests>=2"]\n'
+
+    def test_pyproject_without_lockfile_fails(self):
+        code, out = self.oss({"pyproject.toml": self.PYPROJECT})
+        self.assertEqual(code, 1, out)
+        self.assertIn("[TRISU-OSS-01] pyproject.toml", out)
+
+    def test_pyproject_with_lockfile_passes(self):
+        for lock in ("uv.lock", "poetry.lock", "pdm.lock", "pylock.toml"):
+            code, out = self.oss({"pyproject.toml": self.PYPROJECT, lock: "# lock\n"})
+            self.assertEqual(code, 0, f"{lock}: {out}")
+
+    def test_pyproject_without_dependencies_passes(self):
+        code, out = self.oss({"pyproject.toml": '[project]\nname = "x"\nversion = "1.0"\n'})
+        self.assertEqual(code, 0, out)
+
+    def test_poetry_dependencies_need_lockfile(self):
+        code, out = self.oss({"pyproject.toml": '[tool.poetry.dependencies]\npython = "^3.11"\nhttpx = "^0.27"\n'})
+        self.assertEqual(code, 1, out)
+        self.assertIn("TRISU-OSS-01", out)
+
+    def test_nested_manifests_are_checked(self):
+        code, out = self.oss({"examples/app/requirements.txt": "fastapi>=0.110\n",
+                              "services/api/requirements-dev.txt": "pytest\n"})
+        self.assertEqual(code, 1, out)
+        self.assertIn("examples/app/requirements.txt:1", out)
+        self.assertIn("services/api/requirements-dev.txt:1", out)
+
+    def test_workspace_lockfile_in_parent_counts(self):
+        code, out = self.oss({"package.json": '{"name": "root", "devDependencies": {"typescript": "5.6.2"}}',
+                              "package-lock.json": "{}",
+                              "src/server/package.json": '{"name": "srv", "dependencies": {"zod": "3.23.8"}}'})
+        self.assertEqual(code, 0, out)
+
+    def test_package_json_with_dependencies_needs_lockfile(self):
+        code, out = self.oss({"web/package.json": '{"name": "w", "dependencies": {"react": "18.3.1"}}'})
+        self.assertEqual(code, 1, out)
+        self.assertIn("[TRISU-OSS-01] web/package.json", out)
+
+    def test_package_json_without_dependencies_passes(self):
+        code, out = self.oss({"package.json": '{"name": "x", "private": true}'})
+        self.assertEqual(code, 0, out)
+
+    def test_unreadable_manifests_fail_closed(self):
+        for name, text in (("package.json", "{not json"), ("pyproject.toml", "[project\nname=")):
+            code, out = self.oss({name: text})
+            self.assertEqual(code, 1, f"{name}: {out}")
+            self.assertIn("Scan incomplete", out)
+
+    def test_requirements_options_and_markers(self):
+        code, out = self.oss({"requirements.txt": (
+            "--index-url https://pypi.org/simple\n-r base.txt\n-c constraints.txt\n"
+            "requests==2.32.3 ; python_version > \"3.8\"\n"
+            "idna==3.7 \\\n    --hash=sha256:" + "0" * 64 + "\n-e .\n# comment\n")})
+        self.assertEqual(code, 0, out)
+
+    def test_extra_index_url_is_dependency_confusion(self):
+        code, out = self.oss({"requirements.txt": "--extra-index-url https://pkgs.example.com/simple\nrequests==2.32.3\n"})
+        self.assertEqual(code, 1, out)
+        self.assertIn("TRISU-OSS-04", out)
+
+    def test_floating_and_vcs_requirements_fail(self):
+        for line in ("requests==2.*", "requests!=2.0", "requests", "-e git+https://github.com/x/y.git#egg=y"):
+            code, out = self.oss({"requirements.txt": line + "\n"})
+            self.assertEqual(code, 1, f"{line}: {out}")
+            self.assertIn("TRISU-OSS-01", out)
+
+    def test_pyproject_license_and_typosquat(self):
+        code, out = self.oss({"pyproject.toml": '[project]\nname = "x"\nlicense = "AGPL-3.0-only"\n'
+                                                'dependencies = ["reqeusts==1.0"]\n', "uv.lock": "#\n"})
+        self.assertEqual(code, 1, out)
+        self.assertIn("TRISU-OSS-03", out)
+        self.assertIn("TRISU-OSS-04", out)
+
+    def test_pipfile_needs_lock(self):
+        code, out = self.oss({"Pipfile": "[packages]\nrequests = \"*\"\n"})
+        self.assertEqual(code, 1, out)
+        self.assertIn("Pipfile.lock", out)
+
+    def test_excluded_dirs_are_skipped(self):
+        code, out = self.oss({"node_modules/x/package.json": '{"name": "x", "dependencies": {"a": "1"}}',
+                              ".venv/lib/requirements.txt": "requests\n"})
+        self.assertEqual(code, 0, out)
+
+
 if __name__ == "__main__":
     unittest.main()

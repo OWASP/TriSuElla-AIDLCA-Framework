@@ -16,7 +16,7 @@ Status uses the project's ADR vocabulary: Proposed, Designed, Approved, In devel
 | **`trisu audit`** | Secrets (AWS, GitHub, private keys, generic API keys) in code, comments, data files and prose, redacted in output; `eval`/`exec`, pickle/torch/joblib loading, `shell=True`, `os.system`, `except: pass`, SQL f-strings, TLS verify off, `trust_remote_code` and unpinned model revisions; DB dump files; SSN-shaped strings; fails closed on unparseable files and outside-root symlinks; time-boxed waivers | **Tested** |
 | **Data literacy checks (`TRISU-DLIT`)** | SSN-shaped strings, dump files, vector queries without a filter argument (heuristic) | **Tested** |
 | **`trisu shadow`** | AI SDK imports and model names not declared in the scanned repo's AI-BoM, direct public LLM endpoints, supplier allow-list, AI-BoM approval properties | **Tested** |
-| **`trisu oss`** | Unpinned dependencies, a fixed list of prohibited licenses, a five-name typosquat list, AI-BoM format | **Tested** (shallow: not a vulnerability or typosquat database) |
+| **`trisu oss`** | Every `requirements*.txt`, `pyproject.toml`, `Pipfile` and `package.json` in the tree: exact pins, committed lockfiles, extra package indexes, a fixed list of prohibited licenses, a five-name typosquat list, AI-BoM format | **Tested** (shallow: not a vulnerability or typosquat database) |
 | **`trisu bom`** | Writes a CycloneDX 1.6 AI-BoM skeleton | **Implemented** |
 | **`trisu check`** | Presence of core artifacts and templates | **Implemented** |
 | **`trisu rules`** | Counts rule identifiers in the master index | **Implemented** |

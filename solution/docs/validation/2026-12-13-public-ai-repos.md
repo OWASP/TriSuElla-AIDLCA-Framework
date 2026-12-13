@@ -34,9 +34,22 @@ Spot check after the fix: a random sample of 8 findings each for ZTC-05, SEC-18 
 1. **Fixed (0027):** `exec`/`eval` matched any method of that name. About 80% of ZTC-05 findings were false.
 2. **Fixed (0027):** regex fallbacks matched text inside Python strings and docstrings for rules the AST already checks.
 3. **Fixed (0027):** with `--target`, SARIF `artifactLocation.uri` held absolute paths of the scanning machine, so GitHub code scanning could not map findings to files, and waivers with `--target` matched only by accident.
-4. **Open:** `trisu oss` reads only a root `requirements.txt` and `package.json`. Repositories using `pyproject.toml`, `uv.lock`, `poetry.lock` or nested manifests pass with "0 blockers" although nothing was checked. This is a silent pass, against TriSuElla's fail-closed principle (ADR-0010).
-5. **Open:** `trisu oss` swallows a malformed `package.json` in its license check (`except Exception: pass`), the same pattern TRISU-ZTC-04 forbids.
+4. **Fixed (0028):** `trisu oss` read only a root `requirements.txt` and `package.json`. Repositories using `pyproject.toml`, `uv.lock`, `poetry.lock` or nested manifests passed with "0 blockers" although nothing was checked, against TriSuElla's fail-closed principle (ADR-0010). It now checks every manifest in the tree (see below).
+5. **Fixed (0028):** `trisu oss` swallowed a malformed `package.json` in its license check (`except Exception: pass`), the same pattern TRISU-ZTC-04 forbids. Unreadable manifests now block as an incomplete scan.
 6. **Open:** the typosquatting check (TRISU-OSS-04) is a fixed list of five names.
+
+## `trisu oss` before and after patch 0028
+
+| Repository | Manifests found | Before | After |
+|---|---:|---|---|
+| anthropics/claude-quickstarts | 34 | Pass, nothing checked | 36 TRISU-OSS-01: floating pins in example `requirements.txt` files |
+| crewAIInc/crewAI-examples | 22 | Pass, nothing checked | Pass: every crew has a `uv.lock` |
+| huggingface/smolagents | 3 | Pass, nothing checked | 44 TRISU-OSS-01: no committed lockfile for `pyproject.toml`; floating example pins |
+| modelcontextprotocol/servers | 8 | Pass, nothing checked | Pass: root `package-lock.json` and a `uv.lock` per Python server |
+| openai/openai-agents-python | 5 | Pass, nothing checked | 27 TRISU-OSS-01: floating pins in example `requirements.txt` files |
+| simonw/llm | 3 | Pass, nothing checked | 5 TRISU-OSS-01: no committed lockfile for `pyproject.toml`; docs requirements |
+
+Libraries published to PyPI often do not commit a lockfile on purpose. TRISU-OSS-01 still requires one, as the rule text says; a library that decides otherwise records a time-boxed waiver.
 
 ## Noise that needs a product decision
 - **One finding per import:** a repository with no AI-BoM gets one SHADOW-01 and one SHADOW-02 finding per file that imports an AI library (openai-agents-python: 635 SHADOW-01 findings from 87 distinct messages). Grouping by library would make a first run readable.
