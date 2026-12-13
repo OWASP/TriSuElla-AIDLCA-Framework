@@ -1,0 +1,25 @@
+# Architecture Decision Records (ADR)
+
+Significant architecture decisions for TriSuElla-AIDLCA. One file per decision, numbered, never renumbered.
+Template: [adr-template.md](../../guides/developer/adr-template.md).
+
+## Status vocabulary
+
+Decision status: `Proposed` → `Approved` (or `Rejected` / `Superseded by ADR-NNNN`).
+Implementation status: `Designed` → `In development` → `Implemented` → `Tested` → `Validated`.
+A capability is never described above the status its evidence supports.
+
+## Log
+
+| ID | Title | Decision | Implementation |
+|---|---|---|---|
+| [ADR-0001](ADR-0001-framework-solution-split.md) | One repo, `framework/` and `solution/`, two reader paths | Approved | Implemented |
+| [ADR-0002](ADR-0002-apache-2-license.md) | Apache-2.0 for the whole repo; LICENSE file kept as is | Approved | Implemented |
+| [ADR-0003](ADR-0003-open-core-commercial.md) | Open core: commercial editions alongside Apache-2.0 | Approved | Designed |
+| [ADR-0004](ADR-0004-adopt-techniques-not-tools.md) | Adopt techniques from third-party scanners, do not redistribute them | Approved | In development |
+| [ADR-0005](ADR-0005-manual-release-push.md) | Maintainer reviews and pushes to the remote manually | Approved | Implemented |
+| [ADR-0006](ADR-0006-truthful-status-labels.md) | Evidence-based status labels for every capability claim | Proposed | - |
+| [ADR-0007](ADR-0007-high-risk-model-loading.md) | Default-deny policy for high-risk model loading (`trust_remote_code`, pickle weights) | Proposed | - |
+| [ADR-0008](ADR-0008-agentic-threat-taxonomy.md) | Anchor agentic threats on OWASP Top 10 for Agentic Applications 2026 + MITRE ATLAS | Proposed | - |
+| [ADR-0009](ADR-0009-machine-readable-rulebook.md) | Machine-readable rule registry as the single source of truth | Proposed | - |
+| [ADR-0010](ADR-0010-fail-closed-scanner.md) | Scanner fails closed on unreadable input; time-boxed waivers | Proposed | - |
