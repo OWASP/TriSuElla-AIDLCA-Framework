@@ -17,7 +17,7 @@
 | **Agentic Identity & Delegation (`TRISU-AIAM`)** | RFC 8693 Token Exchange, ephemeral subagent credentials, mTLS binding | Spec written | **Designed** |
 | **Model Context Protocol Security (`TRISU-MCP`)** | Schema sanitization, recursion depth limits, out-of-band human auth | Spec written | **Designed** |
 | **Zero Trust Code (ZTC) Guardrails** | In-code AST checks preventing prompt leakage & ambient tool abuse | Partial | **Implemented: 6 of 8 ZTC rules detected** |
-| **Automated Policy Gatekeeper CLI** | Native integration with `trisu audit`, `trisu shadow`, `trisu oss`, and `trisu bom` | Partial | **Implemented: 18 of 237 rules detected, each with a triggering test** |
+| **Automated Policy Gatekeeper CLI** | Native integration with `trisu audit`, `trisu shadow`, `trisu oss`, and `trisu bom` | Partial | **Implemented: 21 of 237 rules detected, each with a triggering test** |
 | **CI/CD Multi-Agent Policy Gate** | Automated verification of agent envelopes & policy enforcement | Spec written | **Designed** |
 
 ---

@@ -1,5 +1,5 @@
 # 🔱 OWASP TriSuElla-AIDLCA Policy Gate Validator CLI (`trisu`)
-> **Software Version**: 3.4.0 | **Framework Version**: 3.4.0 | **Status**: Implemented and tested for the 18 rules it detects; not a complete enforcement of all 237 rules (see [ENFORCEMENT-MAP](../../framework/rules/ENFORCEMENT-MAP.md))  
+> **Software Version**: 3.4.0 | **Framework Version**: 3.4.0 | **Status**: Implemented and tested for the 21 rules it detects; not a complete enforcement of all 237 rules (see [ENFORCEMENT-MAP](../../framework/rules/ENFORCEMENT-MAP.md))  
 > **Consolidated Invariants**: 338 Checks | **Rules**: 237 | **Domain Families**: 33  
 > **Author**: [Bhaskar Puppala (PATEL)](https://www.linkedin.com/in/bhaskerkpatel/)
 
@@ -77,7 +77,7 @@ trisu init --target ./my-app
 |---|---|---|
 | `trisu check` | Verifies repository readiness, core artifacts, and drop-in templates | Exits `0` if all artifacts exist; `1` if missing |
 | `trisu audit` | Scans workspace for hardcoded secrets, dangerous sinks (`eval`, `exec`, `shell=True`), ZTC and Shadow AI violations | Exits `1` if unwaived findings exist; `0` if clean. Honors `trisuella.waivers.json` (see Usage Guide) |
-| `trisu shadow` | Scans codebase for undeclared AI model invocations, supplier whitelist violations, and Gateway bypasses | Exits `1` if unapproved or undeclared AI models are detected |
+| `trisu shadow` | Scans codebase for undeclared AI model invocations, supplier whitelist violations and Gateway bypasses, checks model pinning in the AI-BoM, and checks MCP client configs (pinned servers, scoped access, no literal secrets) | Exits `1` if unapproved or undeclared AI models are detected |
 | `trisu oss` | Audits open source dependencies, pinned lockfiles, license contamination, and supply chain integrity | Exits `1` on unpinned dependencies or GPL in proprietary projects |
 | `trisu bom` | Generates CycloneDX AI v1.6 Bill of Materials (`ai-bom.json`) with sanctioned status & model tracking | Exits `0` on successful generation |
 | `trisu rules` | Validates master rules index and displays breakdown across all 33 domains and 237 rules (338 checks) | Exits `0` on valid index |

@@ -1,5 +1,5 @@
 # TRISU Framework State
-> **Version**: 3.4.0 | **Status**: Rules documented; scanner detects 18 of 237 rules (7.6%); agents and dashboard are Designed, not implemented (ADR-0006)  
+> **Version**: 3.4.0 | **Status**: Rules documented; scanner detects 21 of 237 rules (8.9%); agents and dashboard are Designed, not implemented (ADR-0006)  
 > **Consolidated Invariants**: 338 Checks | **Rules**: 237 | **Domain Families**: 33  
 > **Author**: [Bhaskar Puppala (PATEL)](https://www.linkedin.com/in/bhaskerkpatel/)
 
@@ -12,7 +12,7 @@
 - **Current Phase**: **INSTITUTIONALIZED PRODUCTION & ECOSYSTEM ADOPTION**
 - **Current Stage**: Fully Codified, Validated, Crosswalked, and CI/CD Gated
 - **Last Updated**: 2026-09-14
-- **Rule documentation**: 100% · **Scanner enforcement**: 7.6% (18 of 237 rules) · **Agent runtime**: Designed
+- **Rule documentation**: 100% · **Scanner enforcement**: 8.9% (21 of 237 rules) · **Agent runtime**: Designed
 
 ---
 
@@ -47,7 +47,7 @@ The following 33 rule domains are fully integrated and enforced via master speci
 | **Open Source & Supply Chain Security**| `TRISU-OSS` | 6 | Lockfile hash pinning, license scan, CycloneDX AI v1.6 |
 | **Property-Based Testing** | `TRISU-TEST` | 10 | Invariant Proof, Hypothesis, fast-check, proptest |
 | **Lifecycle Gates & Core Workflow** | Core Invariants | 28 | 20-item Code Review Checklist, Inception threat modeling |
-| **TOTAL CONSOLIDATED COVERAGE** | **33 Domains** | **237 Rules** | **338 Consolidated Invariants (18 rules scanner-gated; the rest process-enforced)** |
+| **TOTAL CONSOLIDATED COVERAGE** | **33 Domains** | **237 Rules** | **338 Consolidated Invariants (21 rules scanner-gated; the rest process-enforced)** |
 
 ---
 

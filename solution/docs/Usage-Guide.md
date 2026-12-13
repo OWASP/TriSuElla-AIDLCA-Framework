@@ -192,6 +192,28 @@ trisu audit --target . --policy-dir .trisuella-policy
 - `self-hosted` models, and models with no deployment declared, need `"hashes": [{"alg": "SHA-256", "content": "<digest>"}]`.
 - Add `trisuella:artifact_path` when the weights are in the repository, and `shadow` re-hashes the file.
 
+#### MCP client configs
+`trisu shadow` also reads MCP client configs (`.mcp.json`, `mcp.json`, `.vscode/mcp.json`, `claude_desktop_config.json`, and any JSON file with an `mcpServers` key). For each server it checks (ADR-0021):
+
+| Check | Rule | Fails when |
+|---|---|---|
+| Pinned server | `TRISU-OSS-01` | `npx`, `bunx`, `pnpm dlx`, `uvx` or `pipx` runs a package without an exact version, or a container image has no `@sha256:` digest |
+| Least privilege | `TRISU-MCP-02` | an argument is `/`, `~`, `$HOME` or a drive root |
+| Confined container | `TRISU-MCP-03` | the container runs `--privileged`, uses the host network or PID namespace, adds `SYS_ADMIN`, mounts the Docker socket or mounts `/` or the home folder |
+| Trusted transport | `TRISU-MCP-01` | a remote server URL uses plain `http://` to anything but localhost |
+| No literal secrets | `TRISU-ZTC-03` | a token, key, password or `Authorization` value in `env`, `headers` or `--token=` holds a literal instead of a reference such as `${env:GITHUB_TOKEN}` or `${input:token}` (not waivable) |
+
+A pinned, scoped config looks like this:
+```json
+{"mcpServers": {
+  "docs": {"command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem@2026.1.14", "./docs"]},
+  "github": {"command": "docker",
+             "args": ["run", "-i", "--rm", "-e", "GITHUB_TOKEN", "ghcr.io/github/github-mcp-server@sha256:<digest>"],
+             "env": {"GITHUB_TOKEN": "${env:GITHUB_TOKEN}"}}
+}}
+```
+Most MCP setup guides show `npx -y <package>` with no version, so expect these findings on first run. A config that can't be parsed fails closed. These are static checks: they don't start servers or read their tool lists, so tool-definition poisoning (TRISU-MCP-01) still needs a runtime check (ADR-0021).
+
 #### Scan limits
 - A code file over 5 MB is not scanned and blocks the gate as an incomplete scan, which cannot be waived. Such files are almost always generated: exclude their directory with `--exclude-dir`.
 - Lockfiles, data files and prose are checked for credentials line by line, whatever their size.

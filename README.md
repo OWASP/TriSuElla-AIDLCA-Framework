@@ -21,7 +21,7 @@ Trust the component → Verify it → Control its authority → Observe its beha
 | **Folder** | `framework/` | `solution/` |
 
 **The bridge is the rule ID.** A framework rule such as `TRISU-ZTC-05` is checked by a solution command
-(`trisu audit`) and produces evidence (SARIF, AI-BoM). At v3.4.0 the scanner detects **18 of 237 rules (7.6%)**
+(`trisu audit`) and produces evidence (SARIF, AI-BoM). The scanner detects **21 of 237 rules (8.9%)**
 (parts of Zero Trust Code, Data Literacy, Open Source, Shadow AI, and AI supply chain model loading); the rest are enforced by process.
 The generated [**enforcement map**](framework/rules/ENFORCEMENT-MAP.md) is kept current by CI.
 

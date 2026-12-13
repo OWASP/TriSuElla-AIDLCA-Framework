@@ -134,6 +134,9 @@ class RuleCoverageTests(unittest.TestCase):
         ("audit", {"src/rag.py": "import chromadb\n"}, "TRISU-SHADOW-06"),
         ("shadow", {"ai-bom.json": '{"bomFormat": "CycloneDX", "components": [{"type": "machine-learning-model", "name": "m1"}]}\n'}, "TRISU-SHADOW-04"),
         ("oss", {"requirements.txt": "requests>=2.0\n"}, "TRISU-OSS-01"),
+        ("shadow", {".mcp.json": '{"mcpServers": {"r": {"url": "http://tools.example.org/mcp"}}}\n'}, "TRISU-MCP-01"),
+        ("shadow", {".mcp.json": '{"mcpServers": {"fs": {"command": "npx", "args": ["-y", "pkg@1.0.0", "/"]}}}\n'}, "TRISU-MCP-02"),
+        ("shadow", {".mcp.json": '{"mcpServers": {"d": {"command": "docker", "args": ["run", "--privileged", "img@sha256:' + "ab" * 32 + '"]}}}\n'}, "TRISU-MCP-03"),
         ("oss", {"package.json": '{"name": "x", "license": "AGPL-3.0"}\n', "package-lock.json": "{}\n"}, "TRISU-OSS-03"),
         ("oss", {"requirements.txt": "reqeusts==1.0.0\n"}, "TRISU-OSS-04"),
         ("oss", {"ai-bom.json": '{"bomFormat": "SPDX", "components": [{"name": "x"}]}\n'}, "TRISU-OSS-05"),
@@ -689,6 +692,116 @@ class RepoLayoutTests(unittest.TestCase):
         self.assertIn("Apache License", text)
         self.assertIn("END OF TERMS AND CONDITIONS", text)
 
+
+
+def write_mcp(tmp, servers, name=".mcp.json", key="mcpServers"):
+    """A clean AI-BoM plus an MCP client config, so only MCP findings can fail shadow."""
+    write_model_bom(tmp)
+    path = Path(tmp) / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({key: servers}, indent=2), encoding="utf-8")
+
+
+PINNED_NPX = {"command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem@2026.1.14", "./docs"]}
+
+
+class McpConfigTests(unittest.TestCase):
+    """B-12 / ADR-0021: MCP client configs pin their servers, scope access and hold no secrets."""
+
+    def shadow(self, servers, **kw):
+        with tempfile.TemporaryDirectory() as tmp:
+            write_mcp(tmp, servers, **kw)
+            return run("shadow", "--target", tmp)
+
+    def test_pinned_scoped_config_passes(self):
+        code, out = self.shadow({
+            "fs": PINNED_NPX,
+            "git": {"command": "uvx", "args": ["mcp-server-git==2026.3.1"]},
+            "gh": {"command": "docker", "args": ["run", "-i", "--rm", "-e", "GITHUB_TOKEN",
+                                                 "ghcr.io/example/mcp@sha256:" + "0" * 64],
+                   "env": {"GITHUB_TOKEN": "${env:GITHUB_TOKEN}"}},
+            "remote": {"url": "https://mcp.example.com/sse", "headers": {"Authorization": "Bearer ${input:token}"}},
+            "local": {"url": "http://localhost:3000/mcp"},
+            "script": {"command": "uv", "args": ["--directory", "./srv", "run", "server.py"]},
+            "pipx": {"command": "pipx", "args": ["run", "mcp-server-x==1.4.0"]},
+        })
+        self.assertEqual(code, 0, out)
+
+    def test_unpinned_servers_fail(self):
+        cases = [
+            {"command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem", "./docs"]},
+            {"command": "npx", "args": ["-y", "some-server@latest"]},
+            {"command": "npx.cmd", "args": ["-y", "some-server@^1.2.0"]},
+            {"command": "uvx", "args": ["mcp-server-git"]},
+            {"command": "pnpm", "args": ["dlx", "some-server"]},
+            {"command": "pipx", "args": ["run", "mcp-server-x"]},
+            {"command": "uv", "args": ["tool", "run", "mcp-server-x"]},
+            {"command": "docker", "args": ["run", "-i", "--rm", "-e", "X", "ghcr.io/example/mcp:latest"]},
+        ]
+        for server in cases:
+            with self.subTest(server=server):
+                code, out = self.shadow({"s": server})
+                self.assertEqual(code, 1, out)
+                self.assertIn("TRISU-OSS-01", out)
+
+    def test_whole_disk_or_home_access_fails(self):
+        for root in ("/", "~", "$HOME", "C:\\"):
+            with self.subTest(root=root):
+                server = dict(PINNED_NPX, args=["-y", PINNED_NPX["args"][1], root])
+                code, out = self.shadow({"fs": server})
+                self.assertEqual(code, 1, out)
+                self.assertIn("TRISU-MCP-02", out)
+
+    def test_risky_container_flags_fail(self):
+        image = "ghcr.io/example/mcp@sha256:" + "0" * 64
+        for flags in (["--privileged"], ["--network", "host"], ["-v", "/var/run/docker.sock:/var/run/docker.sock"],
+                      ["-v", "/:/host"], ["--cap-add=SYS_ADMIN"]):
+            with self.subTest(flags=flags):
+                code, out = self.shadow({"d": {"command": "docker", "args": ["run", "-i", *flags, image]}})
+                self.assertEqual(code, 1, out)
+                self.assertIn("TRISU-MCP-03", out)
+
+    def test_literal_credentials_fail_and_are_redacted(self):
+        secret = "s3cr" + "etValue" + "1234567890"
+        for server in ({**PINNED_NPX, "env": {"API_KEY": secret}},
+                       {"url": "https://mcp.example.com", "headers": {"Authorization": "Bearer " + secret}},
+                       {**PINNED_NPX, "args": PINNED_NPX["args"] + ["--token=" + secret]}):
+            with self.subTest(server=server):
+                code, out = self.shadow({"s": server})
+                self.assertEqual(code, 1, out)
+                self.assertIn("TRISU-ZTC-03", out)
+                self.assertNotIn(secret, out)
+
+    def test_plain_http_remote_fails(self):
+        code, out = self.shadow({"r": {"url": "http://10.0.0.5:8080/mcp"}})
+        self.assertEqual(code, 1, out)
+        self.assertIn("TRISU-MCP-01", out)
+
+    def test_vscode_layout_and_jsonc_are_read(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            write_model_bom(tmp)
+            path = Path(tmp) / ".vscode" / "mcp.json"
+            path.parent.mkdir()
+            path.write_text('{\n  // servers for this workspace\n  "servers": {"s": {"command": "uvx", "args": ["mcp-x"]}}\n}\n',
+                            encoding="utf-8")
+            code, out = run("shadow", "--target", tmp)
+            self.assertEqual(code, 1, out)
+            self.assertIn("TRISU-OSS-01", out)
+
+    def test_unreadable_mcp_config_fails_closed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            write_model_bom(tmp)
+            (Path(tmp) / ".mcp.json").write_text('{"mcpServers": {', encoding="utf-8")
+            code, out = run("shadow", "--target", tmp)
+            self.assertEqual(code, 1, out)
+            self.assertIn("Scan incomplete", out)
+
+    def test_unrelated_json_is_ignored(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            write_model_bom(tmp)
+            (Path(tmp) / "data.json").write_text('{"servers": {"a": {"command": "npx", "args": ["x"]}}}', encoding="utf-8")
+            code, out = run("shadow", "--target", tmp)
+            self.assertEqual(code, 0, out)
 
 if __name__ == "__main__":
     unittest.main()

@@ -12,8 +12,8 @@
 | Metric | Value |
 |---|---|
 | Unique rules in the master rulebook | 237 |
-| Automated (scanner emits a finding) | 18 (7.6%) |
-| Not scanner-enforced | 219 |
+| Automated (scanner emits a finding) | 21 (8.9%) |
+| Not scanner-enforced | 216 |
 
 ## Coverage by family
 
@@ -35,7 +35,7 @@
 | `TRISU-INFRA` | 16 | 0 | 0% |
 | `TRISU-ISMS` | 4 | 0 | 0% |
 | `TRISU-LIFE` | 7 | 0 | 0% |
-| `TRISU-MCP` | 6 | 0 | 0% |
+| `TRISU-MCP` | 6 | 3 | 50% |
 | `TRISU-MOB` | 3 | 0 | 0% |
 | `TRISU-OPS` | 5 | 0 | 0% |
 | `TRISU-OSS` | 6 | 4 | 67% |
@@ -271,9 +271,9 @@
 
 | Rule | Severity | Title | Status | Primary command |
 |---|---|---|---|---|
-| `TRISU-MCP-01` | CRITICAL | Tool Definition Sanitization | Not scanner-enforced | - |
-| `TRISU-MCP-02` | CRITICAL | Capability Scoping & Minimal Scope | Not scanner-enforced | - |
-| `TRISU-MCP-03` | HIGH | Tool Execution Sandboxing | Not scanner-enforced | - |
+| `TRISU-MCP-01` | CRITICAL | Tool Definition Sanitization | Automated | `trisu audit` |
+| `TRISU-MCP-02` | CRITICAL | Capability Scoping & Minimal Scope | Automated | `trisu audit` |
+| `TRISU-MCP-03` | HIGH | Tool Execution Sandboxing | Automated | `trisu audit` |
 | `TRISU-MCP-04` | HIGH | Tool Output Sanitization | Not scanner-enforced | - |
 | `TRISU-MCP-05` | HIGH | Recursion & Rate Limits | Not scanner-enforced | - |
 | `TRISU-MCP-06` | CRITICAL | HITL Confirmation for High-Impact Tools | Not scanner-enforced | - |
