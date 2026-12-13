@@ -803,5 +803,74 @@ class McpConfigTests(unittest.TestCase):
             code, out = run("shadow", "--target", tmp)
             self.assertEqual(code, 0, out)
 
+
+class PrecisionTests(unittest.TestCase):
+    """Validation run of 13 Dec 2026 on six public AI repos: false-positive classes fixed in patch 0027.
+    Samples are split with + so this file passes the repository's own audit."""
+
+    def audit_py(self, code, dest="src/app.py"):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / dest
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(code, encoding="utf-8")
+            return run("audit", "--target", tmp)
+
+    def test_methods_named_exec_are_not_builtin_exec(self):
+        code, out = self.audit_py("async def f(session, sandbox, cmd):\n"
+                                  "    await session." + "exec(cmd)\n"
+                                  "    return await sandbox.process." + "exec('ls')\n")
+        self.assertNotIn("TRISU-ZTC-05", out)
+        self.assertEqual(code, 0, out)
+
+    def test_builtin_exec_and_eval_still_fail(self):
+        for call in ("ex" + "ec(user_code)\n", "ev" + "al(user_code)\n", "import builtins\nbuiltins.ex" + "ec(user_code)\n"):
+            with self.subTest(call=call):
+                code, out = self.audit_py("user_code = input()\n" + call)
+                self.assertEqual(code, 1, out)
+                self.assertIn("TRISU-ZTC-05", out)
+
+    def test_text_in_strings_and_docstrings_is_not_code(self):
+        sample = ('def load(name):\n'
+                  '    """Loading from the Hub needs you to pass `trust_remote' + '_code=True`."""\n'
+                  '    raise ValueError("pass trust_remote' + '_code=True to run os.sys' + 'tem(\':\')")\n')
+        code, out = self.audit_py(sample)
+        self.assertNotIn("TRISU-SEC-18", out)
+        self.assertNotIn("TRISU-ZTC-07", out)
+        self.assertEqual(code, 0, out)
+
+    def test_javascript_regexp_exec_is_not_eval(self):
+        code, out = self.audit_py("const m = /^v(\\d+)$/." + "exec(tag);\n", dest="src/tag.ts")
+        self.assertNotIn("TRISU-ZTC-05", out)
+        self.assertEqual(code, 0, out)
+
+    def test_javascript_eval_new_function_and_child_process_fail(self):
+        for line, rule in (("ev" + "al(input);\n", "TRISU-ZTC-05"), ("const f = new Fun" + "ction(body);\n", "TRISU-ZTC-05"),
+                           ("child_process." + "exec(cmd);\n", "TRISU-ZTC-07")):
+            with self.subTest(line=line):
+                code, out = self.audit_py(line, dest="src/a.js")
+                self.assertEqual(code, 1, out)
+                self.assertIn(rule, out)
+
+    def test_trust_remote_code_in_a_dict_fails(self):
+        code, out = self.audit_py('kwargs = {"trust_remote' + '_code": True}\n')
+        self.assertEqual(code, 1, out)
+        self.assertIn("TRISU-SEC-18", out)
+
+    def test_shell_true_on_any_call_fails(self):
+        code, out = self.audit_py("async def f(session, cmd):\n    await session.run_cmd(cmd, shell" + "=True)\n")
+        self.assertEqual(code, 1, out)
+        self.assertIn("TRISU-ZTC-07", out)
+
+    def test_sarif_paths_are_relative_to_the_target(self):
+        with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as out_dir:
+            (Path(tmp) / "src").mkdir()
+            (Path(tmp) / "src" / "bad.py").write_text("ev" + "al(input())\n", encoding="utf-8")
+            sarif = Path(out_dir) / "r.sarif"
+            run("audit", "--target", tmp, "--sarif", str(sarif))
+            uris = [r["locations"][0]["physicalLocation"]["artifactLocation"]["uri"]
+                    for r in json.loads(sarif.read_text())["runs"][0]["results"]]
+            self.assertIn("src/bad.py", uris)
+            self.assertFalse(any(u.startswith("/") for u in uris), uris)
+
 if __name__ == "__main__":
     unittest.main()

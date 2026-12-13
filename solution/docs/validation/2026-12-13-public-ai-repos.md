@@ -1,0 +1,51 @@
+# Validation run: `trisu` on six public AI repositories (13 Dec 2026)
+
+> **Status:** First external validation. Tested, not yet Validated: the false-positive rates below come from samples, not a full manual review.
+
+## What was scanned
+Shallow clones, scanned read-only with `trisu audit`, `trisu shadow` and `trisu oss --target <repo>`. `trisu` parses files and never runs or imports them.
+
+| Repository | Commit | Files |
+|---|---|---|
+| anthropics/claude-quickstarts | e8af19b80b48 | 877 |
+| crewAIInc/crewAI-examples | da94a91e691e | 313 |
+| huggingface/smolagents | cc4678498680 | 136 |
+| modelcontextprotocol/servers | 172e0d52ae4a | 495 |
+| openai/openai-agents-python | f997fdc44f9a | 1,738 |
+| simonw/llm | 40248e1580da | 126 |
+
+None of these repositories adopts TriSuElla, so none has an AI-BoM or a `trisuella.config.yaml`. Findings that only say "declare this in your AI-BoM" are expected and are counted separately.
+
+## Results before and after patch 0027 (`trisu audit`, all six repos)
+
+| Rule | Before | After | What changed |
+|---|---:|---:|---|
+| TRISU-ZTC-05 dynamic execution | 244 | 43 | Methods named `exec` (`session.exec`, `process.exec`, JavaScript `RegExp.exec`) were reported as Python's `exec()` |
+| TRISU-SEC-18 model loading | 27 | 18 | `trust_remote_code=True` inside docstrings and error messages was reported as code |
+| TRISU-ZTC-04 fail-open handlers | 241 | 237 | 4 matches inside test docstrings removed; the rule itself is unchanged |
+| TRISU-ZTC-07 shell execution | 13 | 12 | 4 `os.system` matches inside prompt strings removed; 3 real `shell=True` calls newly found (any call name, e.g. `create_subprocess_shell`) |
+| TRISU-SHADOW-01/02/03 | 1,835 | 1,835 | Unchanged: expected without an AI-BoM (see below) |
+| Other code rules (ZTC-01, ZTC-03, DLIT-02, DLIT-03) | 23 | 23 | Unchanged |
+| **Total** | **2,383** | **2,168** | |
+
+Spot check after the fix: a random sample of 8 findings each for ZTC-05, SEC-18 and ZTC-07 all pointed at real code (`exec`, `pickle.loads`, unsafe YAML loading, `trust_remote_code`, unpinned Hub downloads, `shell=True`). Many sit in tests and examples. Every removed ZTC-07 and ZTC-04 finding was checked by hand and was text inside a string.
+
+## Defects found in `trisu` itself
+1. **Fixed (0027):** `exec`/`eval` matched any method of that name. About 80% of ZTC-05 findings were false.
+2. **Fixed (0027):** regex fallbacks matched text inside Python strings and docstrings for rules the AST already checks.
+3. **Fixed (0027):** with `--target`, SARIF `artifactLocation.uri` held absolute paths of the scanning machine, so GitHub code scanning could not map findings to files, and waivers with `--target` matched only by accident.
+4. **Open:** `trisu oss` reads only a root `requirements.txt` and `package.json`. Repositories using `pyproject.toml`, `uv.lock`, `poetry.lock` or nested manifests pass with "0 blockers" although nothing was checked. This is a silent pass, against TriSuElla's fail-closed principle (ADR-0010).
+5. **Open:** `trisu oss` swallows a malformed `package.json` in its license check (`except Exception: pass`), the same pattern TRISU-ZTC-04 forbids.
+6. **Open:** the typosquatting check (TRISU-OSS-04) is a fixed list of five names.
+
+## Noise that needs a product decision
+- **One finding per import:** a repository with no AI-BoM gets one SHADOW-01 and one SHADOW-02 finding per file that imports an AI library (openai-agents-python: 635 SHADOW-01 findings from 87 distinct messages). Grouping by library would make a first run readable.
+- **`audit` repeats `shadow`:** both report SHADOW-01/02/03 for the same lines, so CI shows each twice.
+- **Tests and examples:** 137 of 159 SHADOW-03 and 131 of 244 ZTC-05 findings (before the fix) were in `tests/` or `examples/`. Excluding them by default would hide real code, so the recommendation is a documented `--exclude-dir tests` option with a waiver, not a default.
+- **TRISU-ZTC-04 scope:** `except FileNotFoundError: pass` is reported like `except Exception: pass`. Narrowing the rule to broad handlers would cut noise but weakens a control, so it is left for the maintainer to decide.
+
+## Reproduce
+```sh
+git clone --depth 1 https://github.com/<repo>.git r && git -C r checkout <commit>   # full clone if the commit is not the tip
+python3 solution/cli/trisu_validator.py audit --target r --sarif r.audit.sarif
+```

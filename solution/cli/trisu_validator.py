@@ -558,6 +558,15 @@ class ASTSecurityScanner(ast.NodeVisitor):
                 ))
         self.generic_visit(node)
 
+    def visit_Dict(self, node):
+        # TRISU-SEC-18: {"trust_remote_code": True} passed on as **kwargs or a config dict
+        for k, v in zip(node.keys, node.values):
+            if isinstance(k, ast.Constant) and k.value == "trust_remote_code" and not (
+                    isinstance(v, ast.Constant) and v.value is False):
+                self.findings.append((self.rel_path, k.lineno, "CRITICAL", "TRISU-SEC-18",
+                                      "Remote Code Execution at Model Load (trust_remote_code is not False)"))
+        self.generic_visit(node)
+
     def visit_Call(self, node):
         func_name = ""
         if isinstance(node.func, ast.Name):
@@ -565,8 +574,12 @@ class ASTSecurityScanner(ast.NodeVisitor):
         elif isinstance(node.func, ast.Attribute):
             func_name = node.func.attr
 
-        # TRISU-ZTC-05: Insecure Dynamic Execution
-        if func_name in ("eval", "exec"):
+        # TRISU-ZTC-05: Insecure Dynamic Execution. Only the builtins: a method that happens to be
+        # called exec (sandbox.exec, process.exec) is not Python's exec().
+        is_builtin_call = isinstance(node.func, ast.Name) or (
+            isinstance(node.func, ast.Attribute) and isinstance(node.func.value, ast.Name)
+            and node.func.value.id in ("builtins", "__builtins__"))
+        if func_name in ("eval", "exec") and is_builtin_call:
             self.findings.append((
                 self.rel_path,
                 node.lineno,
@@ -637,17 +650,16 @@ class ASTSecurityScanner(ast.NodeVisitor):
                     f"Unpinned Hub Model Revision ({func_name} without revision=<commit SHA>)"
                 ))
 
-        # TRISU-ZTC-07: Unsafe Shell Execution
-        if func_name in ("run", "Popen", "call", "check_call", "check_output"):
-            for kw in node.keywords:
-                if kw.arg == "shell" and isinstance(kw.value, ast.Constant) and kw.value.value is True:
-                    self.findings.append((
-                        self.rel_path,
-                        node.lineno,
-                        "CRITICAL",
-                        "TRISU-ZTC-07",
-                        f"Unsafe Subprocess Shell Execution ({func_name} with shell=True)"
-                    ))
+        # TRISU-ZTC-07: Unsafe Shell Execution (shell=True on any call: subprocess, sandbox and agent APIs alike)
+        if any(kw.arg == "shell" and isinstance(kw.value, ast.Constant) and kw.value.value is True
+               for kw in node.keywords):
+            self.findings.append((
+                self.rel_path,
+                node.lineno,
+                "CRITICAL",
+                "TRISU-ZTC-07",
+                f"Unsafe Subprocess Shell Execution ({func_name} with shell=True)"
+            ))
         elif func_name in ("system", "popen") and isinstance(node.func, ast.Attribute):
             if isinstance(node.func.value, ast.Name) and node.func.value.id == "os":
                 self.findings.append((
@@ -707,12 +719,25 @@ def oversize_finding(fpath: Path, root_dir: Path):
             f"{MAX_CODE_FILE_BYTES // (1024 * 1024)} MB code-scan limit; exclude its directory if it is generated")
 
 
+# Regex fallbacks that duplicate an AST check. On Python files that parse, the AST result is
+# used instead, so text inside strings, docstrings and error messages is not reported.
+# shell=True keeps its regex: it also catches `shell = True` set in a variable first.
+AST_COVERED_PATTERNS = {
+    "Fail-Open Exception Suppression (except: pass)",
+    "Insecure Dynamic Execution Sink (eval/exec)",
+    "Insecure Object Deserialization (pickle)",
+    "Remote Code Execution at Model Load (trust_remote_code enabled)",
+    "Direct OS Command Invocation (os.system)",
+}
+
+
 def scan_file_for_ztc(fpath: Path, root_dir: Path) -> list:
     """Scans a file using hybrid AST and static regex patterns for ZTC and Data Literacy rules."""
     findings = []
     rel_path = str(fpath.relative_to(root_dir)) if fpath.is_relative_to(root_dir) else str(fpath)
     
     # 1. AST Scanning for Python files
+    ast_parsed = False
     if fpath.suffix == ".py":
         try:
             code = fpath.read_text(encoding="utf-8", errors="ignore")
@@ -720,6 +745,7 @@ def scan_file_for_ztc(fpath: Path, root_dir: Path) -> list:
             scanner = ASTSecurityScanner(fpath.name, rel_path)
             scanner.visit(tree)
             findings.extend(scanner.findings)
+            ast_parsed = True
         except (SyntaxError, ValueError, OSError, RecursionError) as err:
             findings.append(_scan_incomplete(rel_path, err))
 
@@ -740,7 +766,9 @@ def scan_file_for_ztc(fpath: Path, root_dir: Path) -> list:
         (re.compile(r"""\bexcept\s*(?:Exception)?\s*:\s*pass\b"""), "HIGH", "TRISU-ZTC-04", "Fail-Open Exception Suppression (except: pass)"),
         
         # TRISU-ZTC-05: Insecure Dynamic Execution & Deserialization
-        (re.compile(r"""\b(?:eval|exec)\s*\(\s*(?!['"][^'"]*['"]\s*\))(?:[A-Za-z0-9_]|request|params)"""), "CRITICAL", "TRISU-ZTC-05", "Insecure Dynamic Execution Sink (eval/exec)"),
+        # (?<![.\w]): a method named exec, such as JavaScript's RegExp.prototype.exec, is not eval/exec.
+        (re.compile(r"""(?<![.\w])(?:eval|exec)\s*\(\s*(?!['"][^'"]*['"]\s*\))(?:[A-Za-z0-9_]|request|params)"""), "CRITICAL", "TRISU-ZTC-05", "Insecure Dynamic Execution Sink (eval/exec)"),
+        (re.compile(r"""\bnew\s+Function\s*\("""), "CRITICAL", "TRISU-ZTC-05", "Insecure Dynamic Execution Sink (new Function)"),
         (re.compile(r"""pickle\.loads?\s*\("""), "CRITICAL", "TRISU-ZTC-05", "Insecure Object Deserialization (pickle)"),
         
         # TRISU-SEC-18: Remote code execution at model load in configs, CLIs and other languages
@@ -750,6 +778,7 @@ def scan_file_for_ztc(fpath: Path, root_dir: Path) -> list:
         # TRISU-ZTC-07: Unsafe Shell Execution
         (re.compile(r"""\bshell\s*=\s*True\b"""), "CRITICAL", "TRISU-ZTC-07", "Unsafe Subprocess Shell Execution (shell=True)"),
         (re.compile(r"""\bos\.system\s*\("""), "CRITICAL", "TRISU-ZTC-07", "Direct OS Command Invocation (os.system)"),
+        (re.compile(r"""\bchild_process\.exec(?:Sync)?\s*\("""), "CRITICAL", "TRISU-ZTC-07", "Shell Command Execution (child_process.exec)"),
         
         # TRISU-ZTC-08: Autonomous Agent Tool Dispatch Confinement
         (re.compile(r"""\bexecute_tool_dynamically\s*\("""), "CRITICAL", "TRISU-ZTC-08", "Unconstrained Dynamic Tool Execution in Agent"),
@@ -765,6 +794,8 @@ def scan_file_for_ztc(fpath: Path, root_dir: Path) -> list:
         for idx, line in enumerate(text.splitlines(), 1):
             stripped = _strip_inline_comment(line)
             for pattern, sev, rule_id, desc in ztc_patterns:
+                if ast_parsed and desc in AST_COVERED_PATTERNS:
+                    continue  # the AST pass decides; the regex would also hit strings and docstrings
                 sensitive = rule_id in SENSITIVE_RULES
                 # Credentials in comments still leak: sensitive rules see the raw line.
                 subject = line if sensitive else stripped
@@ -1080,7 +1111,7 @@ def cmd_oss(root_dir: Path, target_dir: Path = None, sarif_file: str = None, ocs
     governance_root = target_dir or root_dir
     policy_root = policy_dir or governance_root
     report_policy_source(governance_root, policy_dir)
-    findings, waived = apply_waivers(findings, root_dir, governance_root, policy_root=policy_root)
+    findings, waived = apply_waivers(findings, search_path, governance_root, policy_root=policy_root)
     _report_waived(waived)
 
     if sarif_file:
@@ -1144,7 +1175,7 @@ def cmd_audit(root_dir: Path, target_dir: Path = None, sarif_file: str = None, e
             lower_name = fname.lower()
             if any(lower_name.endswith(ext) for ext in (".dump", ".parquet", ".bak", ".mdf", ".sqlite3", ".db")):
                 f_p = Path(root) / fname
-                rel_dump = str(f_p.relative_to(root_dir)) if f_p.is_relative_to(root_dir) else str(f_p)
+                rel_dump = str(f_p.relative_to(search_path)) if f_p.is_relative_to(search_path) else str(f_p)
                 open_findings.append((rel_dump, 1, "CRITICAL", "TRISU-DLIT-02", f"Raw Production Database Dump/Artifact detected in repository: {fname}"))
 
             fpath = Path(root) / fname
@@ -1156,22 +1187,22 @@ def cmd_audit(root_dir: Path, target_dir: Path = None, sarif_file: str = None, e
                 continue
             if fpath.name in _DATA_FILE_NAMES or (is_secret_only_scannable(fname) and not is_scannable(fname)):
                 # Governance data files and prose skip code rules, never the credential check.
-                open_findings.extend(scan_file_for_secrets_only(fpath, root_dir))
+                open_findings.extend(scan_file_for_secrets_only(fpath, search_path))
                 continue
             if is_scannable(fname):
-                too_big = oversize_finding(fpath, root_dir)
+                too_big = oversize_finding(fpath, search_path)
                 if too_big:
                     open_findings.append(too_big)
                     continue
-                f_findings = scan_file_for_ztc(fpath, root_dir)
+                f_findings = scan_file_for_ztc(fpath, search_path)
                 open_findings.extend(f_findings)
                 # Shadow AI & Code-to-BOM scanning
-                s_findings = scan_file_for_shadow_ai(fpath, root_dir, declared_assets, config)
+                s_findings = scan_file_for_shadow_ai(fpath, search_path, declared_assets, config)
                 open_findings.extend(s_findings)
 
     _report_skipped(skipped_dirs)
     open_findings = list(dict.fromkeys(open_findings))
-    open_findings, waived = apply_waivers(open_findings, root_dir, governance_root, policy_root=policy_root)
+    open_findings, waived = apply_waivers(open_findings, search_path, governance_root, policy_root=policy_root)
     _report_waived(waived)
 
     if sarif_file:
@@ -1502,17 +1533,17 @@ def cmd_shadow(root_dir: Path, target_dir: Path = None, sarif_file: str = None, 
             if is_scannable(fname):
                 if is_self_or_data_file(fpath):
                     continue
-                too_big = oversize_finding(fpath, root_dir)
+                too_big = oversize_finding(fpath, search_path)
                 if too_big:
                     findings.append(too_big)
                     continue
-                f_findings = scan_file_for_shadow_ai(fpath, root_dir, declared_assets, config)
+                f_findings = scan_file_for_shadow_ai(fpath, search_path, declared_assets, config)
                 findings.extend(f_findings)
                 if fname.endswith(".json"):
-                    findings.extend(scan_mcp_config(fpath, root_dir))
+                    findings.extend(scan_mcp_config(fpath, search_path))
 
     _report_skipped(skipped_dirs)
-    findings, waived = apply_waivers(findings, root_dir, governance_root, policy_root=policy_root)
+    findings, waived = apply_waivers(findings, search_path, governance_root, policy_root=policy_root)
     _report_waived(waived)
 
     if sarif_file:

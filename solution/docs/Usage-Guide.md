@@ -219,6 +219,14 @@ Most MCP setup guides show `npx -y <package>` with no version, so expect these f
 - Lockfiles, data files and prose are checked for credentials line by line, whatever their size.
 - The workflow template stops the gate job after 15 minutes, so a hung scan fails instead of passing.
 
+#### How code findings are matched
+- Python files are read as code. `eval`, `exec`, `pickle`, `os.system`, `trust_remote_code` and `except ...: pass` are reported only where they are real calls or handlers, not text inside strings or docstrings. Methods that happen to be named `exec` (for example `session.exec`) are not reported.
+- `shell=True` is reported on any call, whatever the function is called.
+- A Python file that does not parse falls back to the line patterns, so nothing goes unchecked.
+- JavaScript and TypeScript use line patterns: `eval(`, `new Function(` and `child_process.exec(` are reported; `RegExp.exec` is not.
+- SARIF paths are relative to the scanned folder, also with `--target`, so GitHub code scanning can link each finding to its file. Waiver paths are relative to the same folder.
+- Results from a first run on six public AI repositories are in [validation/2026-12-13-public-ai-repos.md](validation/2026-12-13-public-ai-repos.md).
+
 #### OCSF events for your SIEM or data lake
 `audit`, `shadow` and `oss` accept `--ocsf <file>` and write one [OCSF](https://schema.ocsf.io) 1.10.0 Detection Finding event (class 2004) per finding, one JSON object per line:
 ```bash
