@@ -5,11 +5,14 @@ temp directory at run time, so the repository's own `trisu audit` never trips on
 
 Run:  python -m unittest discover -s solution/cli/tests -v
 """
+import os
 import re
 import subprocess
 import sys
 import tempfile
+import json
 import unittest
+from datetime import date, timedelta
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -161,6 +164,130 @@ class RuleCoverageTests(unittest.TestCase):
         tested = {rule for _, _, rule in DetectionTests.CASES} | {rule for _, _, rule in self.CASES}
         missing = sorted(tv.scanner_emitted_rule_ids() - tested)
         self.assertEqual(missing, [], f"Rules emitted by the scanner with no triggering test: {missing}")
+
+
+def write_waivers(tmp, *entries, raw=None):
+    path = Path(tmp) / "trisuella.waivers.json"
+    path.write_text(raw if raw is not None else json.dumps({"waivers": list(entries)}), encoding="utf-8")
+
+
+def waiver(rule="TRISU-ZTC-07", path="src/*.py", days=30, **extra):
+    w = {"rule": rule, "path": path, "reason": "legacy job, rewrite planned",
+         "approved_by": "security-lead", "expires": (date.today() + timedelta(days=days)).isoformat()}
+    w.update(extra)
+    return w
+
+
+class WaiverTests(unittest.TestCase):
+    """ADR-0010 part 2: time-boxed, owned exceptions that stay visible."""
+
+    def test_valid_waiver_suppresses_and_is_reported_in_sarif(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            place(tmp, "shell_true.py.txt", "src/bad.py")
+            write_waivers(tmp, waiver(ticket="SEC-42"))
+            sarif = Path(tmp) / "out" / "r.sarif"
+            sarif.parent.mkdir()
+            code, out = run("audit", "--target", tmp, "--sarif", str(sarif))
+            self.assertEqual(code, 0, out)
+            self.assertIn("WAIVED", out)
+            results = json.loads(sarif.read_text(encoding="utf-8"))["runs"][0]["results"]
+            waived = [r for r in results if r.get("suppressions")]
+            self.assertEqual(len(waived), 1)
+            self.assertEqual(waived[0]["ruleId"], "TRISU-ZTC-07")
+            self.assertEqual(waived[0]["suppressions"][0]["kind"], "external")
+            self.assertIn("SEC-42", waived[0]["suppressions"][0]["justification"])
+
+    def test_expired_waiver_fails_the_gate(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            place(tmp, "shell_true.py.txt", "src/bad.py")
+            write_waivers(tmp, waiver(days=-1))
+            code, out = run("audit", "--target", tmp)
+            self.assertEqual(code, 1, out)
+            self.assertIn("Waiver expired", out)
+            self.assertIn("TRISU-ZTC-07", out)
+
+    def test_malformed_waiver_file_fails_closed(self):
+        for raw in ("{not json", json.dumps({"waivers": [{"rule": "TRISU-ZTC-07", "path": "src/*.py"}]})):
+            with self.subTest(raw=raw), tempfile.TemporaryDirectory() as tmp:
+                place(tmp, "shell_true.py.txt", "src/bad.py")
+                write_waivers(tmp, raw=raw)
+                code, out = run("audit", "--target", tmp)
+                self.assertEqual(code, 1, out)
+                self.assertIn("Waiver file rejected", out)
+                self.assertNotIn("WAIVED", out)
+
+    def test_waiver_cannot_be_open_ended(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            place(tmp, "shell_true.py.txt", "src/bad.py")
+            write_waivers(tmp, waiver(days=tv.WAIVER_MAX_DAYS + 30))
+            code, out = run("audit", "--target", tmp)
+            self.assertEqual(code, 1, out)
+            self.assertIn("Waiver file rejected", out)
+
+    def test_secrets_cannot_be_waived(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            place(tmp, "aws_key.py.txt", "src/bad.py")
+            write_waivers(tmp, waiver(rule="TRISU-ZTC-03"))
+            code, out = run("audit", "--target", tmp)
+            self.assertEqual(code, 1, out)
+            self.assertIn("cannot be waived", out)
+
+    def test_waiver_only_covers_its_rule_and_path(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            place(tmp, "shell_true.py.txt", "src/bad.py")
+            place(tmp, "shell_true.py.txt", "other/bad.py")
+            write_waivers(tmp, waiver())
+            code, out = run("audit", "--target", tmp)
+            self.assertEqual(code, 1, out)
+            self.assertIn("other/bad.py", out)
+
+    def test_waiver_applies_to_shadow(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            write_waivers(tmp, waiver(rule="TRISU-SHADOW-01", path="ai-bom.json"))
+            code, out = run("shadow", "--target", tmp)
+            self.assertEqual(code, 0, out)
+            self.assertIn("WAIVED", out)
+
+
+class InitTests(unittest.TestCase):
+    """Threat model TM-06/TM-07: init must not clobber files, and its hooks must run."""
+
+    def test_init_refuses_to_overwrite_without_force(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            mine = Path(tmp) / "CLAUDE.md"
+            mine.write_text("my own instructions\n", encoding="utf-8")
+            code, out = run("init", "--target", tmp)
+            self.assertEqual(code, 1, out)
+            self.assertIn("nothing was written", out)
+            self.assertEqual(mine.read_text(encoding="utf-8"), "my own instructions\n")
+            self.assertFalse((Path(tmp) / ".cursorrules").exists())
+            code, out = run("init", "--target", tmp, "--force")
+            self.assertEqual(code, 0, out)
+            self.assertNotEqual(mine.read_text(encoding="utf-8"), "my own instructions\n")
+
+    def test_init_refuses_symlinked_destination(self):
+        with tempfile.TemporaryDirectory() as outside, tempfile.TemporaryDirectory() as tmp:
+            victim = Path(outside) / "victim.txt"
+            victim.write_text("keep\n", encoding="utf-8")
+            (Path(tmp) / "CLAUDE.md").symlink_to(victim)
+            code, out = run("init", "--target", tmp, "--force")
+            self.assertEqual(code, 1, out)
+            self.assertEqual(victim.read_text(encoding="utf-8"), "keep\n")
+
+    def test_templates_do_not_call_a_path_missing_from_adopting_repos(self):
+        templates = HERE.parent.parent / "templates"
+        for rel in (".pre-commit-config.yaml", ".github/workflows/trisuella-gate.yml"):
+            text = (templates / rel).read_text(encoding="utf-8")
+            for line in text.splitlines():
+                if "trisu_validator.py" in line and not line.lstrip().startswith("#"):
+                    self.assertIn(".trisuella/solution/cli/", line, f"{rel}: {line}")
+
+    def test_pre_commit_hook_manifest_points_at_an_executable(self):
+        repo = HERE.parent.parent.parent
+        manifest = (repo / ".pre-commit-hooks.yaml").read_text(encoding="utf-8")
+        for entry in re.findall(r"entry:\s*(\S+)", manifest):
+            self.assertTrue((repo / entry).is_file(), entry)
+            self.assertTrue(os.access(repo / entry, os.X_OK), entry)
 
 
 class ExclusionTests(unittest.TestCase):

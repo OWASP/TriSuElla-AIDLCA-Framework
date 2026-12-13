@@ -7,7 +7,7 @@ name = "trisuella-cli"
 version = "3.4.0"
 description = "OWASP TriSuElla Continuous Trust & Assurance Platform Validator CLI"
 readme = "README.md"
-requires-python = ">=3.8"
+requires-python = ">=3.9"  # Path.is_relative_to needs 3.9
 authors = [
     { name = "Bhaskar Puppala (PATEL)", email = "bhaskarpatelp2@gmail.com" }
 ]

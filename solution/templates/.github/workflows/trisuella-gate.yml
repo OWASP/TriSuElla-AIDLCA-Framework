@@ -8,7 +8,7 @@ on:
 
 jobs:
   trisuella-gate:
-    name: "Enforce TriSuElla v3.4.0 Gates"
+    name: "Enforce TriSuElla Gates"
     runs-on: ubuntu-latest
 
     permissions:
@@ -19,35 +19,42 @@ jobs:
     steps:
       - name: Checkout Code
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      # The gate runs from a pinned copy of TriSuElla, not from this repository,
+      # so a pull request cannot change the scanner it is judged by.
+      # Replace `ref` with the full commit SHA of the release you reviewed.
+      - name: Checkout pinned TriSuElla gate
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: OWASP/TriSuElla-AIDLCA-Framework
+          ref: v3.5.0
+          path: .trisuella
+          persist-credentials: false
 
       - name: Set up Python 3.11
         uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.11"
 
-      - name: Verify Framework Artifacts & Templates
+      - name: Verify the TriSuElla gate copy
         run: |
-          python solution/cli/trisu_validator.py check
+          python .trisuella/solution/cli/trisu_validator.py check .trisuella
 
       - name: Audit for Blocking [CRITICAL]/[HIGH] Findings & Generate SARIF
         run: |
-          python solution/cli/trisu_validator.py audit --sarif trisuella-audit.sarif
+          python .trisuella/solution/cli/trisu_validator.py audit --target . --exclude-dir .trisuella --sarif trisuella-audit.sarif
 
       - name: Audit Shadow AI & AI-BoM Reconciliation (TRISU-SHADOW)
+        if: always()
         run: |
-          python solution/cli/trisu_validator.py shadow --sarif trisuella-shadow.sarif
+          python .trisuella/solution/cli/trisu_validator.py shadow --target . --exclude-dir .trisuella --sarif trisuella-shadow.sarif
 
       - name: Audit Open Source Security & Supply Chain (TRISU-OSS)
+        if: always()
         run: |
-          python solution/cli/trisu_validator.py oss --sarif trisuella-oss.sarif
-
-      - name: Verify Rules Integrity (237 TRISU-* Identifiers, 338 Checks)
-        run: |
-          python solution/cli/trisu_validator.py rules
-
-      - name: Generate CycloneDX AI v1.6 Bill of Materials (AI-BoM)
-        run: |
-          python solution/cli/trisu_validator.py bom --output ai-bom.json
+          python .trisuella/solution/cli/trisu_validator.py oss --target . --sarif trisuella-oss.sarif
 
       - name: Upload Security SARIF Report to GitHub Code Scanning
         uses: github/codeql-action/upload-sarif@bd1677e6543e453c6fa94c1e3b3227af5a7d69d6 # v3
@@ -65,13 +72,20 @@ jobs:
           sarif_file: trisuella-oss.sarif
           category: trisuella-oss-gate
 
+      - name: Upload Shadow AI SARIF to GitHub Code Scanning
+        uses: github/codeql-action/upload-sarif@bd1677e6543e453c6fa94c1e3b3227af5a7d69d6 # v3
+        if: always()
+        continue-on-error: true # Gracefully proceeds if repository does not have GitHub Advanced Security enabled
+        with:
+          sarif_file: trisuella-shadow.sarif
+          category: trisuella-shadow-gate
+
       - name: Archive Governance & Security Artifacts
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: trisuella-v3-artifacts
           path: |
-            ai-bom.json
             trisuella-audit.sarif
             trisuella-oss.sarif
             trisuella-shadow.sarif

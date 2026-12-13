@@ -17,9 +17,10 @@ import json
 import re
 import ast
 import hashlib
+import fnmatch
 import urllib.request
 import urllib.parse
-from datetime import datetime, timezone
+from datetime import datetime, timezone, date, timedelta
 from pathlib import Path
 import shutil
 
@@ -49,7 +50,7 @@ DEFAULT_EXCLUDE_DIRS = (".git", "node_modules", "venv", ".venv", "tmp", "scratch
 # Governance/data files that are validated by dedicated checks, not by the ZTC regexes.
 _DATA_FILE_NAMES = {
     "ai-bom.json", "trisuella.config.yaml", "package-lock.json",
-    "trisuella-audit.sarif", "trisuella-oss.sarif",
+    "trisuella-audit.sarif", "trisuella-oss.sarif", "trisuella.waivers.json",
 }
 _SELF_PATH = Path(__file__).resolve()
 _COMMENT_RX = re.compile(r"(?:^|\s)(?:#|//)")
@@ -132,6 +133,102 @@ def outside_root(fpath: Path, root: Path):
         return (rel, 1, "HIGH", "TRISU-ZTC-04",
                 "Symlink points outside the scan root; not followed (fail-closed)")
     return None
+
+
+
+# --- Waivers (ADR-0010 part 2) -----------------------------------------------
+# A waiver is a time-boxed, owned, reasoned exception for one rule on one path.
+# JSON, not YAML, so it parses with the standard library on every supported Python.
+WAIVERS_FILE = "trisuella.waivers.json"
+WAIVER_MAX_DAYS = 365
+# Leaked credentials are rotated, not waived. Scan-integrity findings are never waivable.
+NON_WAIVABLE_RULES = {"TRISU-ZTC-03"}
+_INTEGRITY_PREFIXES = ("Scan incomplete", "Symlink points outside", "Waiver ")
+_WAIVER_REQUIRED = ("rule", "path", "reason", "approved_by", "expires")
+
+
+def _waiver_finding(sev: str, desc: str) -> tuple:
+    return (WAIVERS_FILE, 1, sev, "TRISU-ZTC-04", desc)
+
+
+def load_waivers(governance_root: Path, today: date = None):
+    """Return (active_waivers, findings). Any defect rejects the whole file (fail-closed)."""
+    today = today or datetime.now(timezone.utc).date()
+    path = governance_root / WAIVERS_FILE
+    if not path.exists():
+        return [], []
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        entries = data["waivers"] if isinstance(data, dict) else None
+        if not isinstance(entries, list):
+            raise ValueError("top level must be an object with a 'waivers' list")
+        active, findings = [], []
+        for i, w in enumerate(entries, start=1):
+            if not isinstance(w, dict):
+                raise ValueError(f"entry {i} is not an object")
+            missing = [k for k in _WAIVER_REQUIRED if not str(w.get(k, "")).strip()]
+            if missing:
+                raise ValueError(f"entry {i} is missing {', '.join(missing)}")
+            if w["rule"] in NON_WAIVABLE_RULES:
+                raise ValueError(f"entry {i}: {w['rule']} cannot be waived; rotate the credential instead")
+            expires = date.fromisoformat(str(w["expires"]))
+            if expires > today + timedelta(days=WAIVER_MAX_DAYS):
+                raise ValueError(f"entry {i} expires more than {WAIVER_MAX_DAYS} days ahead")
+            if "line" in w and not isinstance(w["line"], int):
+                raise ValueError(f"entry {i}: line must be a whole number")
+            if expires < today:
+                findings.append(_waiver_finding("HIGH",
+                    f"Waiver expired on {expires.isoformat()} for {w['rule']} on {w['path']}; finding is enforced again"))
+                continue
+            active.append(dict(w, _index=i, _used=False))
+        return active, findings
+    except Exception as err:
+        return [], [_waiver_finding("HIGH",
+            f"Waiver file rejected (fail-closed), no waivers applied: {type(err).__name__}: {str(err)[:100]}")]
+
+
+def _governance_rel(src: str, root_dir: Path, governance_root: Path) -> str:
+    p = Path(src)
+    if not p.is_absolute():
+        p = root_dir / p
+    try:
+        return p.resolve().relative_to(governance_root.resolve()).as_posix()
+    except ValueError:
+        return src.replace("\\", "/")
+
+
+def apply_waivers(findings: list, root_dir: Path, governance_root: Path, today: date = None):
+    """Split findings into (open, waived). waived holds (finding, waiver) pairs."""
+    waivers, open_findings = load_waivers(governance_root, today)
+    waived = []
+    for f in findings:
+        src, lnum, _sev, rule_id, desc = f
+        match = None
+        if rule_id not in NON_WAIVABLE_RULES and not desc.startswith(_INTEGRITY_PREFIXES):
+            rel = _governance_rel(src, root_dir, governance_root)
+            for w in waivers:
+                if w["rule"] == rule_id and fnmatch.fnmatchcase(rel, w["path"]) \
+                        and ("line" not in w or w["line"] == lnum):
+                    match = w
+                    break
+        if match:
+            match["_used"] = True
+            waived.append((f, match))
+        else:
+            open_findings.append(f)
+    for w in waivers:
+        if not w["_used"]:
+            print(f"  {Colors.YELLOW}!{Colors.RESET} Unused waiver #{w['_index']} ({w['rule']} on {w['path']}); consider removing it")
+    return open_findings, waived
+
+
+def _report_waived(waived: list) -> None:
+    if not waived:
+        return
+    print(f"\n{Colors.YELLOW}{Colors.BOLD}[*] {len(waived)} finding(s) waived (not blocking, still reported):{Colors.RESET}")
+    for (src, lnum, sev, rule_id, _desc), w in waived:
+        print(f"  {Colors.YELLOW}[WAIVED {sev}]{Colors.RESET} [{rule_id}] {src}:{lnum} until {w['expires']} "
+              f"(approved by {w['approved_by']}: {w['reason']})")
 
 
 def _strip_inline_comment(line: str) -> str:
@@ -990,9 +1087,11 @@ def cmd_audit(root_dir: Path, target_dir: Path = None, sarif_file: str = None, e
 
     _report_skipped(skipped_dirs)
     open_findings = list(dict.fromkeys(open_findings))
+    open_findings, waived = apply_waivers(open_findings, root_dir, governance_root)
+    _report_waived(waived)
 
     if sarif_file:
-        export_sarif(open_findings, sarif_file, root_dir)
+        export_sarif(open_findings, sarif_file, root_dir, waived=waived)
 
     if open_findings:
         print(f"\n{Colors.RED}{Colors.BOLD}🚨 BLOCKING GATE TRIGGERED ({len(open_findings)} findings):{Colors.RESET}")
@@ -1081,9 +1180,11 @@ def cmd_shadow(root_dir: Path, target_dir: Path = None, sarif_file: str = None, 
                 findings.extend(f_findings)
 
     _report_skipped(skipped_dirs)
+    findings, waived = apply_waivers(findings, root_dir, governance_root)
+    _report_waived(waived)
 
     if sarif_file:
-        export_sarif(findings, sarif_file, root_dir)
+        export_sarif(findings, sarif_file, root_dir, waived=waived)
 
     if findings:
         print(f"\n{Colors.RED}{Colors.BOLD}🚨 SHADOW AI AUDIT BLOCKERS TRIGGERED ({len(findings)} findings):{Colors.RESET}")
@@ -1096,7 +1197,7 @@ def cmd_shadow(root_dir: Path, target_dir: Path = None, sarif_file: str = None, 
     return 0
 
 
-def export_sarif(findings: list, sarif_file: str, root_dir: Path):
+def export_sarif(findings: list, sarif_file: str, root_dir: Path, waived: list = None):
     """Generates OASIS SARIF v2.1.0 output for GitHub Advanced Security and CI/CD tools."""
     rules_def = [
         {"id": "TRISU-ZTC-01", "name": "ExplicitBoundaryValidation", "shortDescription": {"text": "Validate all in-code boundaries and parameters independently."}},
@@ -1154,6 +1255,24 @@ def export_sarif(findings: list, sarif_file: str, root_dir: Path):
                         }
                     }]
                 } for src, lnum, sev, rule_id, desc in findings
+            ] + [
+                {
+                    "ruleId": rule_id,
+                    "level": "error" if sev == "CRITICAL" else "warning",
+                    "message": {"text": desc},
+                    "locations": [{
+                        "physicalLocation": {
+                            "artifactLocation": {"uri": src.replace("\\", "/")},
+                            "region": {"startLine": lnum}
+                        }
+                    }],
+                    "suppressions": [{
+                        "kind": "external",
+                        "status": "accepted",
+                        "justification": f"{w['reason']} (approved by {w['approved_by']}, expires {w['expires']}"
+                                         + (f", {w['ticket']}" if w.get("ticket") else "") + ")"
+                    }]
+                } for (src, lnum, sev, rule_id, desc), w in (waived or [])
             ]
         }]
     }
@@ -1162,8 +1281,12 @@ def export_sarif(findings: list, sarif_file: str, root_dir: Path):
     print(f"\n{Colors.BLUE}[*] Exported SARIF report to: {sarif_path.resolve()}{Colors.RESET}")
 
 
-def cmd_init(target_dir: Path, framework_dir: Path = None) -> int:
-    """Scaffolds TriSuElla v3.4.0 templates and configuration into target project."""
+def cmd_init(target_dir: Path, framework_dir: Path = None, force: bool = False) -> int:
+    """Scaffolds TriSuElla templates and configuration into a target project.
+
+    Never overwrites an existing file unless --force is given, and never writes through
+    a symlink (threat model TM-06). The check runs before anything is written.
+    """
     framework_dir = find_framework_root(framework_dir)
     print(f"{Colors.BOLD}[*] Initializing TriSuElla-AIDLCA v{VERSION} in: {target_dir}{Colors.RESET}")
     print(f"[*] Framework templates source: {framework_dir / TEMPLATES_REL}")
@@ -1183,12 +1306,29 @@ def cmd_init(target_dir: Path, framework_dir: Path = None) -> int:
         (".github/workflows/trisuella-gate.yml", target_dir / ".github" / "workflows" / "trisuella-gate.yml"),
     ]
 
+    target_real = target_dir.resolve()
+    links = [d for _, d in files_to_copy if d.is_symlink()
+             or not d.parent.resolve().is_relative_to(target_real)]
+    if links:
+        print(f"{Colors.RED}Refusing to write through a symlink or outside the target (fail-closed):{Colors.RESET}")
+        for d in links:
+            print(f"  {d}")
+        return 1
+    existing = [d for _, d in files_to_copy if d.exists()]
+    if existing and not force:
+        print(f"{Colors.RED}These files already exist; nothing was written:{Colors.RESET}")
+        for d in existing:
+            print(f"  {d.relative_to(target_dir)}")
+        print("Review them, then re-run with --force to overwrite.")
+        return 1
+
     for src_rel, dest_path in files_to_copy:
         src_path = templates_dir / src_rel
         if src_path.exists():
             dest_path.parent.mkdir(parents=True, exist_ok=True)
+            verb = "Overwrote" if dest_path.exists() else "Scaffolded"
             shutil.copy2(src_path, dest_path)
-            print(f"  {Colors.GREEN}✓{Colors.RESET} Scaffolded: {dest_path.name}")
+            print(f"  {Colors.GREEN}✓{Colors.RESET} {verb}: {dest_path.relative_to(target_dir)}")
         else:
             print(f"  {Colors.YELLOW}!{Colors.RESET} Template source not found: {src_rel}")
 
@@ -1532,6 +1672,7 @@ def main():
     init_parser.add_argument("target_pos", nargs="?", default=None, help="Target repository directory to initialize")
     init_parser.add_argument("--target", "--dir", dest="target", default=None, help="Target repository directory to initialize")
     init_parser.add_argument("--framework-dir", default=None, help="Path to TriSuElla framework root (default: autodetected)")
+    init_parser.add_argument("--force", action="store_true", help="Overwrite files that already exist (default: refuse)")
 
     bom_parser = subparsers.add_parser("bom", help="Generate CycloneDX AI v1.6 AI-BoM")
     bom_parser.add_argument("path", nargs="?", default=None, help="Root directory (default: autodetected framework root)")
@@ -1577,7 +1718,7 @@ def main():
     elif args.command == "init":
         chosen_target = args.target or args.target_pos or "."
         fw_dir = Path(args.framework_dir) if args.framework_dir else find_framework_root()
-        sys.exit(cmd_init(Path(chosen_target).resolve(), fw_dir))
+        sys.exit(cmd_init(Path(chosen_target).resolve(), fw_dir, force=args.force))
     elif args.command == "bom":
         chosen_dir = args.dir or args.path
         sys.exit(cmd_bom(Path(chosen_dir) if chosen_dir else None, output_file=args.output))

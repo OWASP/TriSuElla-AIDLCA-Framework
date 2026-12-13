@@ -142,7 +142,33 @@ Scaffolds turnkey governance directives and CI/CD gates into any existing or new
 ```bash
 trisu init --target /path/to/my-repo
 ```
-- Automatically creates `.cursorrules`, `CLAUDE.md`, `.windsurfrules`, `.github/copilot-instructions.md`, `trisuella.config.yaml`, `.pre-commit-config.yaml`, and `.github/workflows/trisuella-gate.yml`.
+- Creates `.cursorrules`, `CLAUDE.md`, `.windsurfrules`, `.github/copilot-instructions.md`, `trisuella.config.yaml`, `.pre-commit-config.yaml`, and `.github/workflows/trisuella-gate.yml`.
+- If any of those files already exists, `init` lists them, writes nothing and exits `1`. Review them, then re-run with `--force` to overwrite. It never writes through a symlink.
+- The scaffolded pre-commit hook and CI workflow run a pinned copy of TriSuElla, not a file in your repository. Before you commit them, replace `v3.5.0` with the full commit SHA of the release you reviewed.
+
+#### Waivers: time-boxed exceptions
+To accept a finding for a limited time, add `trisuella.waivers.json` at the root of the scanned repository:
+```json
+{
+  "waivers": [
+    {
+      "rule": "TRISU-ZTC-07",
+      "path": "scripts/legacy/*.py",
+      "line": 42,
+      "reason": "Legacy job, rewrite tracked in SEC-42",
+      "approved_by": "security-lead",
+      "ticket": "SEC-42",
+      "expires": "2027-03-31"
+    }
+  ]
+}
+```
+- `rule`, `path` (a glob relative to the repository root), `reason`, `approved_by` and `expires` (YYYY-MM-DD) are required. `line` and `ticket` are optional.
+- A waived finding stops blocking but is still printed and appears in SARIF as a suppressed result.
+- After `expires`, the finding blocks again and the gate also reports the expired waiver.
+- `expires` may be at most 365 days ahead. Leaked credentials (`TRISU-ZTC-03`) and scan-integrity findings cannot be waived.
+- A file that is not valid JSON, or has an entry missing a required field, is rejected whole and the gate fails.
+- Protect the file with CODEOWNERS, because it can turn findings off.
 
 ---
 
