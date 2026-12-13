@@ -363,6 +363,70 @@ class GatePolicyTests(unittest.TestCase):
             self.assertIn("Gate policy", out)
 
 
+class PolicyDirTests(unittest.TestCase):
+    """Threat model TM-09 / B-22: a pull request cannot loosen the gate that judges it."""
+
+    def test_waiver_added_by_the_pr_does_not_apply(self):
+        with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as base:
+            place(tmp, "shell_true.py.txt", "src/bad.py")
+            write_waivers(tmp, waiver())
+            code, out = run("audit", "--target", tmp, "--policy-dir", base)
+            self.assertEqual(code, 1, out)
+            self.assertIn("TRISU-ZTC-07", out)
+            self.assertIn("differs from the base branch", out)
+
+    def test_waiver_on_the_base_branch_applies(self):
+        with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as base:
+            place(tmp, "shell_true.py.txt", "src/bad.py")
+            write_waivers(base, waiver())
+            code, out = run("audit", "--target", tmp, "--policy-dir", base)
+            self.assertEqual(code, 0, out)
+            self.assertIn("WAIVED", out)
+
+    def test_config_edit_in_the_pr_is_not_in_effect(self):
+        with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as base:
+            place(tmp, "clean.py.txt", "src/ok.py")
+            write_config(tmp, ["CRITICAL"])
+            write_config(base, ["CRITICAL", "HIGH"])
+            code, out = run("audit", "--target", tmp, "--policy-dir", base)
+            self.assertEqual(code, 0, out)
+            self.assertNotIn("Gate policy:", out)
+            self.assertIn("trisuella.config.yaml in the scanned tree differs", out)
+
+    def test_missing_policy_dir_refuses_to_run(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            place(tmp, "clean.py.txt", "src/ok.py")
+            for cmd in ("audit", "shadow", "oss"):
+                with self.subTest(cmd=cmd):
+                    code, out = run(cmd, "--target", tmp, "--policy-dir", str(Path(tmp) / "missing"))
+                    self.assertEqual(code, 2, out)
+
+    def test_ocsf_names_the_base_policy(self):
+        with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as base:
+            place(tmp, "shell_true.py.txt", "src/bad.py")
+            write_waivers(tmp, waiver())
+            ocsf = Path(base) / "out.jsonl"
+            run("audit", "--target", tmp, "--policy-dir", base, "--ocsf", str(ocsf))
+            events = read_ocsf(ocsf)
+            self.assertTrue(events)
+            expected = tv.governance_digest(Path(base))
+            self.assertNotEqual(expected, tv.governance_digest(Path(tmp)))
+            for event in events:
+                self.assertEqual(event["unmapped"]["trisuella"]["policy_version"], expected)
+
+    def test_gate_workflows_read_policy_from_the_base_branch(self):
+        root = HERE.parent.parent.parent
+        for wf in (root / ".github/workflows/trisuella-gate.yml",
+                   root / "solution/templates/.github/workflows/trisuella-gate.yml"):
+            text = wf.read_text(encoding="utf-8")
+            with self.subTest(workflow=str(wf.relative_to(root))):
+                self.assertIn("github.event.pull_request.base.sha", text)
+                for cmd in ("audit", "shadow", "oss"):
+                    lines = [l for l in text.splitlines() if f"trisu_validator.py {cmd} " in l]
+                    self.assertTrue(lines, cmd)
+                    self.assertTrue(all("$POLICY_ARGS" in l for l in lines), cmd)
+
+
 class InitTests(unittest.TestCase):
     """Threat model TM-06/TM-07: init must not clobber files, and its hooks must run."""
 

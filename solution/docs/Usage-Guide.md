@@ -171,13 +171,23 @@ To accept a finding for a limited time, add `trisuella.waivers.json` at the root
 - Protect the file with CODEOWNERS, because it can turn findings off.
 - `governance.blocking_severities` in `trisuella.config.yaml` can only tighten the gate. If it leaves out `CRITICAL` or `HIGH`, the audit fails; use a waiver for a specific exception instead.
 
+#### Pull requests are judged by the base branch's policy
+On a pull request, the gate reads `trisuella.config.yaml` and `trisuella.waivers.json` from the base branch, not from the pull request (ADR-0018). A waiver or config change in a pull request takes effect only after it is merged.
+```bash
+trisu audit --target . --policy-dir .trisuella-policy
+```
+- The workflow template checks out only those files at the base commit into `.trisuella-policy` and passes `--policy-dir` on pull requests.
+- If `--policy-dir` is not a directory, the command exits 2 and scans nothing.
+- The AI-BoM still comes from the pull request, so a change that adds a model declares it in the same pull request.
+- A pull request can still edit the workflow file. Make the gate a required status check in branch protection, and keep `.github/workflows/` under CODEOWNERS.
+
 #### OCSF events for your SIEM or data lake
 `audit`, `shadow` and `oss` accept `--ocsf <file>` and write one [OCSF](https://schema.ocsf.io) 1.10.0 Detection Finding event (class 2004) per finding, one JSON object per line:
 ```bash
 trisu audit --target . --sarif trisuella-audit.sarif --ocsf trisuella-audit.ocsf.jsonl
 ```
 - Each event carries the rule ID (`finding_info.analytic.uid`), severity, file and line, and a run ID (`metadata.correlation_uid`).
-- `unmapped.trisuella.policy_version` is a sha256 over the scanned repo's `trisuella.config.yaml` and `trisuella.waivers.json`, so you can tell which policy produced a finding.
+- `unmapped.trisuella.policy_version` is a sha256 over the `trisuella.config.yaml` and `trisuella.waivers.json` that were applied (the base branch's with `--policy-dir`), so you can tell which policy produced a finding.
 - Waived findings are sent with `status_id` 3 (Suppressed) and the waiver in `comment`.
 - Secrets are redacted, exactly as in SARIF.
 - TriSuElla ships no SIEM connectors (ADR-0017): point your SIEM's OCSF or JSON Lines ingestion at the file.

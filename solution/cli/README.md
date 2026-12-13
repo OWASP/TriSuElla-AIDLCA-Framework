@@ -24,6 +24,7 @@ Status uses the project's ADR vocabulary: Proposed, Designed, Approved, In devel
 | **`trisu init`** | Scaffolds IDE rules, config, a pinned pre-commit hook and CI gate; refuses to overwrite without `--force` | **Tested** |
 | **SARIF 2.1.0 export** | Findings and waived (suppressed) findings | **Tested** |
 | **OCSF 1.10.0 export (`--ocsf`)** | One Detection Finding event per finding, JSON Lines, with run ID and policy version; checked against the schema's required attributes in tests, not a full schema validator | **Tested** |
+| **Base-branch policy (`--policy-dir`)** | On pull requests, config and waivers come from the base branch, so a pull request cannot waive its own findings (ADR-0018); a pull request can still edit the workflow file | **Tested** |
 
 ---
 

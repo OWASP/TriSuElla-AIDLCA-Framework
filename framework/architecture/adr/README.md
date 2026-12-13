@@ -30,3 +30,4 @@ A capability is never described above the status its evidence supports.
 | [ADR-0015](ADR-0015-continuous-assurance-evidence.md) | Continuous assurance through signed evidence bundles | Proposed | - |
 | [ADR-0016](ADR-0016-lifecycle-phase-mapping.md) | Six AIDLCA phases mapped onto Inception/Construction/Operations | Approved | Designed |
 | [ADR-0017](ADR-0017-standard-telemetry-formats.md) | Standard formats (SARIF, OCSF JSON events, CycloneDX) instead of SIEM/SOAR connectors | Approved | Tested (local patch 0014, not merged) |
+| [ADR-0018](ADR-0018-gate-policy-from-base-branch.md) | On pull requests, the gate policy (config and waivers) comes from the base branch | Proposed | Tested (local patch 0019, not merged) |

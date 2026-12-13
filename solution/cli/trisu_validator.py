@@ -198,9 +198,13 @@ def _governance_rel(src: str, root_dir: Path, governance_root: Path) -> str:
         return src.replace("\\", "/")
 
 
-def apply_waivers(findings: list, root_dir: Path, governance_root: Path, today: date = None):
-    """Split findings into (open, waived). waived holds (finding, waiver) pairs."""
-    waivers, open_findings = load_waivers(governance_root, today)
+def apply_waivers(findings: list, root_dir: Path, governance_root: Path, today: date = None,
+                  policy_root: Path = None):
+    """Split findings into (open, waived). waived holds (finding, waiver) pairs.
+
+    Waivers are read from policy_root (the base branch in CI, B-22) when given; finding
+    paths are always matched relative to governance_root (the tree being scanned)."""
+    waivers, open_findings = load_waivers(policy_root or governance_root, today)
     waived = []
     for f in findings:
         src, lnum, _sev, rule_id, desc = f
@@ -230,6 +234,27 @@ def _report_waived(waived: list) -> None:
     for (src, lnum, sev, rule_id, _desc), w in waived:
         print(f"  {Colors.YELLOW}[WAIVED {sev}]{Colors.RESET} [{rule_id}] {src}:{lnum} until {w['expires']} "
               f"(approved by {w['approved_by']}: {w['reason']})")
+
+
+POLICY_FILES = ("trisuella.config.yaml", WAIVERS_FILE)
+
+
+def _policy_file(root: Path, name: str) -> Path:
+    return locate(root, name, CONFIG_REL) if name == "trisuella.config.yaml" else root / name
+
+
+def report_policy_source(governance_root: Path, policy_root: Path) -> None:
+    """Say where the gate policy came from and flag scanned-tree policy edits that are not in effect."""
+    if policy_root is None or policy_root.resolve() == governance_root.resolve():
+        return
+    print(f"  {Colors.BLUE}i{Colors.RESET} Gate policy read from {policy_root} (base branch), not from the scanned tree")
+    for name in POLICY_FILES:
+        here, base = _policy_file(governance_root, name), _policy_file(policy_root, name)
+        mine = here.read_bytes() if here.is_file() else None
+        theirs = base.read_bytes() if base.is_file() else None
+        if mine != theirs:
+            print(f"  {Colors.YELLOW}!{Colors.RESET} {name} in the scanned tree differs from the base branch; "
+                  f"the change takes effect only after it is merged")
 
 
 def _strip_inline_comment(line: str) -> str:
@@ -926,7 +951,8 @@ def scan_file_for_shadow_ai(fpath: Path, root_dir: Path, declared_assets: dict, 
     return findings
 
 
-def cmd_oss(root_dir: Path, target_dir: Path = None, sarif_file: str = None, ocsf_file: str = None) -> int:
+def cmd_oss(root_dir: Path, target_dir: Path = None, sarif_file: str = None, ocsf_file: str = None,
+            policy_dir: Path = None) -> int:
     """Audits open source dependencies, lockfile hash pinning, licenses, and SBOM integrity."""
     search_path = target_dir or root_dir
     print(f"{Colors.BOLD}[*] Auditing Open Source Security (OSS) & Supply Chain in: {search_path}{Colors.RESET}")
@@ -1030,13 +1056,15 @@ def cmd_oss(root_dir: Path, target_dir: Path = None, sarif_file: str = None, ocs
             ))
 
     governance_root = target_dir or root_dir
-    findings, waived = apply_waivers(findings, root_dir, governance_root)
+    policy_root = policy_dir or governance_root
+    report_policy_source(governance_root, policy_dir)
+    findings, waived = apply_waivers(findings, root_dir, governance_root, policy_root=policy_root)
     _report_waived(waived)
 
     if sarif_file:
         export_sarif(findings, sarif_file, root_dir, waived=waived)
     if ocsf_file:
-        export_ocsf(findings, ocsf_file, "oss", governance_root, waived=waived, sarif_file=sarif_file)
+        export_ocsf(findings, ocsf_file, "oss", policy_root, waived=waived, sarif_file=sarif_file)
 
     if findings:
         print(f"\n{Colors.RED}{Colors.BOLD}🚨 OSS SUPPLY CHAIN BLOCKERS TRIGGERED ({len(findings)} findings):{Colors.RESET}")
@@ -1048,7 +1076,8 @@ def cmd_oss(root_dir: Path, target_dir: Path = None, sarif_file: str = None, ocs
     return 0
 
 
-def cmd_audit(root_dir: Path, target_dir: Path = None, sarif_file: str = None, extra_exclude=None, ocsf_file: str = None) -> int:
+def cmd_audit(root_dir: Path, target_dir: Path = None, sarif_file: str = None, extra_exclude=None, ocsf_file: str = None,
+              policy_dir: Path = None) -> int:
     """Audits repository files for blocking security tags, Zero Trust Code violations, and exposed secrets."""
     search_path = target_dir or root_dir
     print(f"{Colors.BOLD}[*] Auditing for blocking security findings in: {search_path}{Colors.RESET}")
@@ -1077,7 +1106,9 @@ def cmd_audit(root_dir: Path, target_dir: Path = None, sarif_file: str = None, e
     # Governance (config + AI-BoM) belongs to the repository being scanned, not to the
     # TriSuElla installation (threat model TM-14).
     governance_root = target_dir or root_dir
-    config = load_trisuella_config(governance_root)
+    policy_root = policy_dir or governance_root
+    report_policy_source(governance_root, policy_dir)
+    config = load_trisuella_config(policy_root)
     declared_assets = get_declared_ai_assets(governance_root)
     exclude_dirs = set(DEFAULT_EXCLUDE_DIRS) | set(extra_exclude or ())
     skipped_dirs = set()
@@ -1114,13 +1145,13 @@ def cmd_audit(root_dir: Path, target_dir: Path = None, sarif_file: str = None, e
 
     _report_skipped(skipped_dirs)
     open_findings = list(dict.fromkeys(open_findings))
-    open_findings, waived = apply_waivers(open_findings, root_dir, governance_root)
+    open_findings, waived = apply_waivers(open_findings, root_dir, governance_root, policy_root=policy_root)
     _report_waived(waived)
 
     if sarif_file:
         export_sarif(open_findings, sarif_file, root_dir, waived=waived)
     if ocsf_file:
-        export_ocsf(open_findings, ocsf_file, "audit", governance_root, waived=waived, sarif_file=sarif_file)
+        export_ocsf(open_findings, ocsf_file, "audit", policy_root, waived=waived, sarif_file=sarif_file)
 
     if open_findings:
         print(f"\n{Colors.RED}{Colors.BOLD}🚨 BLOCKING GATE TRIGGERED ({len(open_findings)} findings):{Colors.RESET}")
@@ -1133,7 +1164,8 @@ def cmd_audit(root_dir: Path, target_dir: Path = None, sarif_file: str = None, e
     return 0
 
 
-def cmd_shadow(root_dir: Path, target_dir: Path = None, sarif_file: str = None, extra_exclude=None, ocsf_file: str = None) -> int:
+def cmd_shadow(root_dir: Path, target_dir: Path = None, sarif_file: str = None, extra_exclude=None, ocsf_file: str = None,
+              policy_dir: Path = None) -> int:
     """Comprehensive Shadow AI audit, model whitelisting, and Code-to-BOM reconciliation."""
     root_dir = find_framework_root(root_dir)
     search_path = target_dir or root_dir
@@ -1142,7 +1174,9 @@ def cmd_shadow(root_dir: Path, target_dir: Path = None, sarif_file: str = None, 
     # Governance (config + AI-BoM) belongs to the repository being scanned, not to the
     # TriSuElla installation (threat model TM-14).
     governance_root = target_dir or root_dir
-    config = load_trisuella_config(governance_root)
+    policy_root = policy_dir or governance_root
+    report_policy_source(governance_root, policy_dir)
+    config = load_trisuella_config(policy_root)
     declared_assets = get_declared_ai_assets(governance_root)
     findings = []
 
@@ -1209,13 +1243,13 @@ def cmd_shadow(root_dir: Path, target_dir: Path = None, sarif_file: str = None, 
                 findings.extend(f_findings)
 
     _report_skipped(skipped_dirs)
-    findings, waived = apply_waivers(findings, root_dir, governance_root)
+    findings, waived = apply_waivers(findings, root_dir, governance_root, policy_root=policy_root)
     _report_waived(waived)
 
     if sarif_file:
         export_sarif(findings, sarif_file, root_dir, waived=waived)
     if ocsf_file:
-        export_ocsf(findings, ocsf_file, "shadow", governance_root, waived=waived, sarif_file=sarif_file)
+        export_ocsf(findings, ocsf_file, "shadow", policy_root, waived=waived, sarif_file=sarif_file)
 
     if findings:
         print(f"\n{Colors.RED}{Colors.BOLD}🚨 SHADOW AI AUDIT BLOCKERS TRIGGERED ({len(findings)} findings):{Colors.RESET}")
@@ -1802,11 +1836,21 @@ def main():
     for _p in (audit_parser, shadow_parser, oss_parser):
         _p.add_argument("--ocsf", default=None, metavar="FILE",
                         help="File path to write OCSF 1.10 Detection Finding events (JSON Lines)")
+        _p.add_argument("--policy-dir", default=None, metavar="DIR",
+                        help="Read trisuella.config.yaml and trisuella.waivers.json from DIR (for example a "
+                             "checkout of the base branch) instead of the scanned tree")
     for _p in (audit_parser, shadow_parser):
         _p.add_argument("--exclude-dir", action="append", default=[], metavar="NAME",
                         help="Additional directory name to skip (repeatable). 'tests' is scanned by default.")
 
     args = parser.parse_args()
+    policy_dir = None
+    if getattr(args, "policy_dir", None):
+        policy_dir = Path(args.policy_dir).resolve()
+        if not policy_dir.is_dir():
+            # Fail closed: a missing base-branch checkout must not fall back to the PR's own policy.
+            print(f"{Colors.RED}[!] --policy-dir {args.policy_dir} is not a directory; refusing to run{Colors.RESET}")
+            sys.exit(2)
 
     if args.command == "check":
         chosen_dir = args.dir or args.path
@@ -1814,15 +1858,18 @@ def main():
     elif args.command == "audit":
         chosen_dir = args.dir or args.path
         target = resolve_target_dir(chosen_dir)
-        sys.exit(cmd_audit(find_framework_root(), target_dir=target, sarif_file=args.sarif, extra_exclude=args.exclude_dir, ocsf_file=args.ocsf))
+        sys.exit(cmd_audit(find_framework_root(), target_dir=target, sarif_file=args.sarif, extra_exclude=args.exclude_dir, ocsf_file=args.ocsf,
+                         policy_dir=policy_dir))
     elif args.command == "shadow":
         chosen_dir = args.dir or args.path
         target = resolve_target_dir(chosen_dir)
-        sys.exit(cmd_shadow(find_framework_root(), target_dir=target, sarif_file=args.sarif, extra_exclude=args.exclude_dir, ocsf_file=args.ocsf))
+        sys.exit(cmd_shadow(find_framework_root(), target_dir=target, sarif_file=args.sarif, extra_exclude=args.exclude_dir, ocsf_file=args.ocsf,
+                         policy_dir=policy_dir))
     elif args.command == "oss":
         chosen_dir = args.dir or args.path
         target = resolve_target_dir(chosen_dir)
-        sys.exit(cmd_oss(find_framework_root(), target_dir=target, sarif_file=args.sarif, ocsf_file=args.ocsf))
+        sys.exit(cmd_oss(find_framework_root(), target_dir=target, sarif_file=args.sarif, ocsf_file=args.ocsf,
+                         policy_dir=policy_dir))
     elif args.command == "init":
         chosen_target = args.target or args.target_pos or "."
         fw_dir = Path(args.framework_dir) if args.framework_dir else find_framework_root()
