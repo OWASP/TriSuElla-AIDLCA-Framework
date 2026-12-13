@@ -62,7 +62,7 @@ flowchart LR
 
 ## 4. Verified findings (13 Dec 2026)
 
-Update 13 Dec: TM-01 to TM-05 are fixed on local branch `arch/p0-fixes` (patch 0007) and TM-14 in patch 0010. Every rule the scanner emits now has a triggering test. Patch 0011 fixes TM-06 and TM-07 and adds time-boxed waivers; patch 0016 fixes TM-10. Patch 0019 mitigates TM-09 by reading the gate policy from the base branch, and patch 0021 fixes TM-13 (52 tests passing). Status: Implemented on local branches, not merged. TM-08, TM-11 (drafted in 0009) and TM-12 are open.
+Update 13 Dec: TM-01 to TM-05 are fixed on local branch `arch/p0-fixes` (patch 0007) and TM-14 in patch 0010. Every rule the scanner emits now has a triggering test. Patch 0011 fixes TM-06 and TM-07 and adds time-boxed waivers; patch 0016 fixes TM-10. Patch 0019 mitigates TM-09 by reading the gate policy from the base branch, patch 0021 fixes TM-13 and patch 0022 fixes TM-12 (52 tests passing). Status: Implemented on local branches, not merged. TM-08 and TM-11 (drafted in 0009) are open.
 
 | ID | Finding | Evidence | STRIDE | Maps to | Severity | Fix | Backlog |
 |---|---|---|---|---|---|---|---|
@@ -77,7 +77,7 @@ Update 13 Dec: TM-01 to TM-05 are fixed on local branch `arch/p0-fixes` (patch 0
 | TM-09 | PR can weaken its own gate | On `pull_request`, a PR can add `--exclude-dir` to the workflow or edit `trisuella.config.yaml` in the same change | Tampering (A1) | ASI03 Identity and Privilege Abuse (process) | Medium | **Mitigated in patch 0019 (ADR-0018):** config and waivers read from the base branch on pull requests. Residual: a PR can still edit the workflow file; needs a required status check and CODEOWNERS | B-22 |
 | TM-10 | Config says blocking severities are CRITICAL/HIGH, but `audit` fails on any finding | `blocking_severities` is never read | Repudiation of policy intent (A1) | - | Low-Medium | Read the setting, or remove it and document fail-on-any; pairs with the waiver file (ADR-0010) | B-23. **Fixed in patch 0016:** read and tighten-only; dropping CRITICAL or HIGH fails the gate (not waivable) |
 | TM-11 | No vulnerability disclosure policy, no CODEOWNERS | No SECURITY.md or CODEOWNERS in the repo. Branch protection could not be read from here (HTTP 403) | Repudiation, Elevation (A6) | - | Medium | Add SECURITY.md with private advisory reporting; add CODEOWNERS; you confirm branch protection and required checks | B-24 |
-| TM-12 | `.claude/settings.local.json` committed | Local assistant permissions (two shell allow rules) in the public repo | Info disclosure (low) | - | Low | Remove and add to .gitignore (needs your yes) | existing |
+| TM-12 | `.claude/settings.local.json` committed | Local assistant permissions (two shell allow rules) in the public repo | Info disclosure (low) | - | Low | **Fixed in patch 0022:** file removed and ignored. It stays in git history; it holds no secret, so history is not rewritten | existing |
 | TM-13 | UI loads Google Fonts from a third party | No script loaded; privacy leak only | Info disclosure (low) | - | Low | **Fixed in patch 0021:** system fonts and a Content-Security-Policy that blocks all network loads | B-25 |
 | TM-14 | With `--target`, the scanner checked the target against the TriSuElla installation's own AI-BoM and config | `import anthropic` in a target with no BoM: PASSED (TriSuElla's own BoM declares Anthropic). A target BoM declaring OpenAI was ignored and `import openai` still failed | Spoofing of verdict (A1) | ASI04 | **High** | Read config and AI-BoM from the scanned repo | B-28 |
 
