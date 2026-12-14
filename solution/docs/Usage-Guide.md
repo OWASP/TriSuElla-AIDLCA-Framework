@@ -227,6 +227,20 @@ Most MCP setup guides show `npx -y <package>` with no version, so expect these f
 - SARIF paths are relative to the scanned folder, also with `--target`, so GitHub code scanning can link each finding to its file. Waiver paths are relative to the same folder.
 - Results from a first run on six public AI repositories are in [validation/2026-12-13-public-ai-repos.md](validation/2026-12-13-public-ai-repos.md).
 
+#### LLM and agent code checks (ADR-0022)
+`trisu audit` reads Python agent code for six shapes that are unsafe on their face:
+
+| Rule | Reported when |
+|---|---|
+| TRISU-SEC-06 | Text returned by a model call reaches `eval`/`exec`, `os.system`, `subprocess`, SQL `execute`, template rendering or `pickle.loads` in the same function, with no schema validation in between |
+| TRISU-SEC-02 | A system prompt is built from a value named like user input (`user_input`, `query`, `question`) |
+| TRISU-SEC-03 | A function marked as an agent tool runs `os.system`, `eval`/`exec` or a `shell=True` subprocess |
+| TRISU-SEC-04 | LangChain's Python REPL or shell tool, `allow_dangerous_code=True`, or smolagents `executor_type="local"` |
+| TRISU-SEC-08 | An OpenAI `chat.completions.create` or `responses.create` call has no output-token cap |
+| TRISU-MCP-05 | An agent loop bound (`max_iterations`, `max_turns`, `max_steps`, `recursion_limit`) is `None` or 1,000 or more |
+
+The checks stay inside one function, so a clean result is not proof that model output is safe. Human approval for high-impact tools (TRISU-SEC-05, TRISU-MCP-06) is still a review item.
+
 #### OCSF events for your SIEM or data lake
 `audit`, `shadow` and `oss` accept `--ocsf <file>` and write one [OCSF](https://schema.ocsf.io) 1.10.0 Detection Finding event (class 2004) per finding, one JSON object per line:
 ```bash

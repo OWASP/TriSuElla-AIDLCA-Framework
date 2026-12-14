@@ -34,3 +34,4 @@ A capability is never described above the status its evidence supports.
 | [ADR-0019](ADR-0019-model-pinning-in-ai-bom.md) | Every AI-BoM model is pinned to a fixed version (hosted) or a verified digest (self-hosted) | Proposed | Tested (local patch 0024, not merged) |
 | [ADR-0020](ADR-0020-template-and-rule-integrity.md) | Signed releases, checksum manifest, template lock file and drift report for assistant instructions | Proposed | Designed |
 | [ADR-0021](ADR-0021-mcp-config-scanning.md) | Static scanning of MCP client configs: pinned servers, least privilege, confined containers, no literal secrets | Proposed | Implemented (local) |
+| [ADR-0022](ADR-0022-llm-agentic-code-checks.md) | Static AST checks for LLM and agent code: model output into sinks, user text in system prompts, shell-capable tools, unsandboxed execution, token caps, loop bounds | Proposed | Implemented (local) |

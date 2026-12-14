@@ -9,7 +9,7 @@
 
 ## 📈 Rule documentation status (v3.4.0)
 
-All 33 families have documented rules. Documented is not enforced: the scanner detects **21 of 237 rules (8.9%)**, and the rest are enforced by process. See the [enforcement map](ENFORCEMENT-MAP.md) for the per-rule status.
+All 33 families have documented rules. Documented is not enforced: the scanner detects **27 of 237 rules (11.4%)**, and the rest are enforced by process. See the [enforcement map](ENFORCEMENT-MAP.md) for the per-rule status.
 
 | Domain & Invariant Category | Rule Count | Scope & Standards | Rules documented |
 | :--- | :---: | :--- | :---: |

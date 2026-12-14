@@ -12,8 +12,8 @@
 | Metric | Value |
 |---|---|
 | Unique rules in the master rulebook | 237 |
-| Automated (scanner emits a finding) | 21 (8.9%) |
-| Not scanner-enforced | 216 |
+| Automated (scanner emits a finding) | 27 (11.4%) |
+| Not scanner-enforced | 210 |
 
 ## Coverage by family
 
@@ -35,7 +35,7 @@
 | `TRISU-INFRA` | 16 | 0 | 0% |
 | `TRISU-ISMS` | 4 | 0 | 0% |
 | `TRISU-LIFE` | 7 | 0 | 0% |
-| `TRISU-MCP` | 6 | 3 | 50% |
+| `TRISU-MCP` | 6 | 4 | 67% |
 | `TRISU-MOB` | 3 | 0 | 0% |
 | `TRISU-OPS` | 5 | 0 | 0% |
 | `TRISU-OSS` | 6 | 4 | 67% |
@@ -44,7 +44,7 @@
 | `TRISU-RE` | 1 | 0 | 0% |
 | `TRISU-REQ` | 1 | 0 | 0% |
 | `TRISU-SBD` | 5 | 0 | 0% |
-| `TRISU-SEC` | 22 | 1 | 5% |
+| `TRISU-SEC` | 22 | 6 | 27% |
 | `TRISU-SHADOW` | 6 | 5 | 83% |
 | `TRISU-SOC2` | 4 | 0 | 0% |
 | `TRISU-TEST` | 10 | 0 | 0% |
@@ -275,7 +275,7 @@
 | `TRISU-MCP-02` | CRITICAL | Capability Scoping & Minimal Scope | Automated | `trisu audit` |
 | `TRISU-MCP-03` | HIGH | Tool Execution Sandboxing | Automated | `trisu audit` |
 | `TRISU-MCP-04` | HIGH | Tool Output Sanitization | Not scanner-enforced | - |
-| `TRISU-MCP-05` | HIGH | Recursion & Rate Limits | Not scanner-enforced | - |
+| `TRISU-MCP-05` | HIGH | Recursion & Rate Limits | Automated | `trisu audit` |
 | `TRISU-MCP-06` | CRITICAL | HITL Confirmation for High-Impact Tools | Not scanner-enforced | - |
 
 ### TRISU-MOB
@@ -350,13 +350,13 @@
 | Rule | Severity | Title | Status | Primary command |
 |---|---|---|---|---|
 | `TRISU-SEC-01` | CRITICAL | NHI Authentication | Not scanner-enforced | - |
-| `TRISU-SEC-02` | CRITICAL | Prompt Differentiation | Not scanner-enforced | - |
-| `TRISU-SEC-03` | CRITICAL | Action Containment | Not scanner-enforced | - |
-| `TRISU-SEC-04` | CRITICAL | Runtime Sandboxing | Not scanner-enforced | - |
+| `TRISU-SEC-02` | CRITICAL | Prompt Differentiation | Automated | `trisu audit` |
+| `TRISU-SEC-03` | CRITICAL | Action Containment | Automated | `trisu audit` |
+| `TRISU-SEC-04` | CRITICAL | Runtime Sandboxing | Automated | `trisu audit` |
 | `TRISU-SEC-05` | CRITICAL | Human Stewardship | Not scanner-enforced | - |
-| `TRISU-SEC-06` | CRITICAL | Output Validation | Not scanner-enforced | - |
+| `TRISU-SEC-06` | CRITICAL | Output Validation | Automated | `trisu audit` |
 | `TRISU-SEC-07` | HIGH | PII Detection | Not scanner-enforced | - |
-| `TRISU-SEC-08` | HIGH | Rate Limiting | Not scanner-enforced | - |
+| `TRISU-SEC-08` | HIGH | Rate Limiting | Automated | `trisu audit` |
 | `TRISU-SEC-09` | HIGH | Cache Hardening | Not scanner-enforced | - |
 | `TRISU-SEC-10` | HIGH | Memory Segregation | Not scanner-enforced | - |
 | `TRISU-SEC-11` | MEDIUM | Session Integrity | Not scanner-enforced | - |

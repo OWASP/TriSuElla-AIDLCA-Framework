@@ -1,5 +1,5 @@
 # 🔱 OWASP TriSuElla-AIDLCA Policy Gate Validator CLI (`trisu`)
-> **Software Version**: 3.4.0 | **Framework Version**: 3.4.0 | **Status**: Implemented and tested for the 21 rules it detects; not a complete enforcement of all 237 rules (see [ENFORCEMENT-MAP](../../framework/rules/ENFORCEMENT-MAP.md))  
+> **Software Version**: 3.4.0 | **Framework Version**: 3.4.0 | **Status**: Implemented and tested for the 27 rules it detects; not a complete enforcement of all 237 rules (see [ENFORCEMENT-MAP](../../framework/rules/ENFORCEMENT-MAP.md))  
 > **Consolidated Invariants**: 338 Checks | **Rules**: 237 | **Domain Families**: 33  
 > **Author**: [Bhaskar Puppala (PATEL)](https://www.linkedin.com/in/bhaskerkpatel/)
 
@@ -13,7 +13,7 @@ Status uses the project's ADR vocabulary: Proposed, Designed, Approved, In devel
 
 | Capability | What it actually checks | Status |
 | :--- | :--- | :---: |
-| **`trisu audit`** | Secrets (AWS, GitHub, private keys, generic API keys) in code, comments, data files and prose, redacted in output; `eval`/`exec`, pickle/torch/joblib loading, `shell=True`, `os.system`, `except: pass`, SQL f-strings, TLS verify off, `trust_remote_code` and unpinned model revisions; DB dump files; SSN-shaped strings; fails closed on unparseable files and outside-root symlinks; time-boxed waivers | **Tested** |
+| **`trisu audit`** | Secrets (AWS, GitHub, private keys, generic API keys) in code, comments, data files and prose, redacted in output; `eval`/`exec`, pickle/torch/joblib loading, `shell=True`, `os.system`, `except: pass`, SQL f-strings, TLS verify off, `trust_remote_code`, model output reaching shell/SQL/`eval` (TRISU-SEC-06), user text in system prompts (SEC-02), shell-capable agent tools (SEC-03), unsandboxed agent code execution (SEC-04), missing token caps (SEC-08), unbounded agent loops (MCP-05) and unpinned model revisions; DB dump files; SSN-shaped strings; fails closed on unparseable files and outside-root symlinks; time-boxed waivers | **Tested** |
 | **Data literacy checks (`TRISU-DLIT`)** | SSN-shaped strings, dump files, vector queries without a filter argument (heuristic) | **Tested** |
 | **`trisu shadow`** | AI SDK imports and model names not declared in the scanned repo's AI-BoM, direct public LLM endpoints, supplier allow-list, AI-BoM approval properties | **Tested** |
 | **`trisu oss`** | Every `requirements*.txt`, `pyproject.toml`, `Pipfile` and `package.json` in the tree: exact pins, committed lockfiles, extra package indexes, a fixed list of prohibited licenses, a five-name typosquat list, AI-BoM format | **Tested** (shallow: not a vulnerability or typosquat database) |

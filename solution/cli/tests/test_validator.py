@@ -120,6 +120,61 @@ class DetectionTests(unittest.TestCase):
             self.assertEqual(code, 0, out)
 
 
+# Agentic samples. Sinks are split with + so this file passes the repository's own audit.
+_SYS, _OS = "os." + "system", "subprocess." + "run"
+AGENTIC = {
+    "sec06_shell": ("import os\nfrom openai import OpenAI\nclient = OpenAI()\n"
+                    "def run(task):\n"
+                    "    resp = client.chat.completions.create(model='m', max_tokens=50, messages=[{'role': 'user', 'content': task}])\n"
+                    "    cmd = resp.choices[0].message.content\n"
+                    f"    {_SYS}(cmd)\n"),
+    "sec06_sql": ("import anthropic\nc = anthropic.Anthropic()\n"
+                  "def q(cur, ask):\n"
+                  "    msg = c.messages.create(model='m', max_tokens=100, messages=[{'role': 'user', 'content': ask}])\n"
+                  "    sql = msg.content[0].text.strip()\n"
+                  "    cur.execute(sql)\n"),
+    "sec06_validated": ("import os\nfrom pydantic import BaseModel\nclass Plan(BaseModel):\n    step: str\n"
+                        "def run(client, task):\n"
+                        "    raw = client.responses.create(model='m', max_output_tokens=50, input=task).output_text\n"
+                        "    plan = Plan.model_validate_json(raw)\n"
+                        f"    {_OS}(['echo', plan.step])\n"),
+    "sec06_unrelated": ("import os\ndef run(client, task):\n"
+                        "    resp = client.messages.create(model='m', max_tokens=10, messages=[])\n"
+                        "    print(resp)\n"
+                        f"    {_SYS}('ls')\n"),
+    "sec02_fstring": ("def ask(client, user_input):\n"
+                      "    return client.chat.completions.create(model='m', max_tokens=10, messages=[\n"
+                      "        {'role': 'system', 'content': f'You are a helper. The user said: {user_input}'}])\n"),
+    "sec02_kwarg": ("def ask(client, query):\n"
+                    "    return client.messages.create(model='m', max_tokens=10, system='Answer: ' + query, messages=[])\n"),
+    "sec02_ok": ("TODAY = '2026-12-14'\ndef ask(client, user_input, tools_text):\n"
+                 "    return client.chat.completions.create(model='m', max_tokens=10, messages=[\n"
+                 "        {'role': 'system', 'content': f'Date {TODAY}. Tools: {tools_text}'},\n"
+                 "        {'role': 'user', 'content': user_input}])\n"),
+    "sec03_tool": ("import os\nfrom agents import function_tool\n"
+                   "@function_tool\ndef run_command(cmd: str) -> str:\n"
+                   f"    return str({_SYS}(cmd))\n"),
+    "sec03_ok": ("from agents import function_tool\n"
+                 "@function_tool\ndef get_weather(city: str) -> str:\n    return 'sunny in ' + city\n"),
+    "sec04_repl": ("from langchain_experimental.tools import PythonREPLTool\ntools = [PythonREPLTool()]\n"),
+    "sec04_flag": ("def build(create_pandas_dataframe_agent, llm, df):\n"
+                   "    return create_pandas_dataframe_agent(llm, df, allow_dangerous_code=True)\n"),
+    "sec04_local": ("from smolagents import CodeAgent\ndef build(model):\n"
+                    "    return CodeAgent(tools=[], model=model, executor_type='local')\n"),
+    "sec04_other_sdk": ("from agents import ShellTool\ntool = ShellTool(environment={'type': 'container_auto'})\n"),
+    "sec04_sandboxed": ("from smolagents import CodeAgent\ndef build(model):\n"
+                        "    return CodeAgent(tools=[], model=model, executor_type='docker')\n"),
+    "sec08_nocap": ("def ask(client, q):\n"
+                    "    return client.chat.completions.create(model='m', messages=[{'role': 'user', 'content': q}])\n"),
+    "sec08_ok": ("def ask(client, q, **opts):\n"
+                 "    a = client.chat.completions.create(model='m', max_completion_tokens=200, messages=[])\n"
+                 "    b = client.responses.create(model='m', input=q, **opts)\n    return a, b\n"),
+    "mcp05_unbounded": ("def build(AgentExecutor, agent, tools):\n"
+                        "    return AgentExecutor(agent=agent, tools=tools, max_iterations=None)\n"),
+    "mcp05_ok": ("async def go(Runner, agent):\n    return await Runner.run(agent, 'hi', max_turns=10)\n"),
+}
+
+
 class RuleCoverageTests(unittest.TestCase):
     """ADR-0012: every rule the scanner emits has at least one test that triggers it.
     Inline samples are written to a temp dir; none of them is a real secret. Samples are split
@@ -140,6 +195,13 @@ class RuleCoverageTests(unittest.TestCase):
         ("oss", {"package.json": '{"name": "x", "license": "AGPL-3.0"}\n', "package-lock.json": "{}\n"}, "TRISU-OSS-03"),
         ("oss", {"requirements.txt": "reqeusts==1.0.0\n"}, "TRISU-OSS-04"),
         ("oss", {"ai-bom.json": '{"bomFormat": "SPDX", "components": [{"name": "x"}]}\n'}, "TRISU-OSS-05"),
+        # Patch 0030 / ADR-0022: LLM and agentic application checks
+        ("audit", {"src/a.py": AGENTIC["sec06_shell"]}, "TRISU-SEC-06"),
+        ("audit", {"src/a.py": AGENTIC["sec02_fstring"]}, "TRISU-SEC-02"),
+        ("audit", {"src/a.py": AGENTIC["sec03_tool"]}, "TRISU-SEC-03"),
+        ("audit", {"src/a.py": AGENTIC["sec04_repl"]}, "TRISU-SEC-04"),
+        ("audit", {"src/a.py": AGENTIC["sec08_nocap"]}, "TRISU-SEC-08"),
+        ("audit", {"src/a.py": AGENTIC["mcp05_unbounded"]}, "TRISU-MCP-05"),
     ]
 
     def test_each_emitted_rule_triggers(self):
@@ -1020,6 +1082,51 @@ class FailOpenHandlerTests(unittest.TestCase):
             code, out = run("audit", "--target", tmp)
         self.assertEqual(code, 1, out)
         self.assertIn("Fail-Open Exception Suppression", out)
+
+
+class AgenticCheckTests(unittest.TestCase):
+    """Patch 0030 / ADR-0022: LLM and agentic checks fire on the unsafe shape and stay quiet on the safe one."""
+
+    def rules_for(self, key):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "a.py").write_text(AGENTIC[key], encoding="utf-8")
+            _, out = run("audit", "--target", tmp)
+        return set(re.findall(r"\[(TRISU-(?:SEC|MCP)-\d+)\]", out)), out
+
+    def assertFires(self, key, rule):
+        rules, out = self.rules_for(key)
+        self.assertIn(rule, rules, out)
+
+    def assertQuiet(self, key, rule):
+        rules, out = self.rules_for(key)
+        self.assertNotIn(rule, rules, out)
+
+    def test_model_output_into_sinks(self):
+        self.assertFires("sec06_shell", "TRISU-SEC-06")
+        self.assertFires("sec06_sql", "TRISU-SEC-06")
+        self.assertQuiet("sec06_validated", "TRISU-SEC-06")
+        self.assertQuiet("sec06_unrelated", "TRISU-SEC-06")
+
+    def test_user_text_in_system_prompt(self):
+        self.assertFires("sec02_fstring", "TRISU-SEC-02")
+        self.assertFires("sec02_kwarg", "TRISU-SEC-02")
+        self.assertQuiet("sec02_ok", "TRISU-SEC-02")
+
+    def test_tools_with_shell(self):
+        self.assertFires("sec03_tool", "TRISU-SEC-03")
+        self.assertQuiet("sec03_ok", "TRISU-SEC-03")
+
+    def test_unsandboxed_execution(self):
+        for key in ("sec04_repl", "sec04_flag", "sec04_local"):
+            self.assertFires(key, "TRISU-SEC-04")
+        self.assertQuiet("sec04_other_sdk", "TRISU-SEC-04")
+        self.assertQuiet("sec04_sandboxed", "TRISU-SEC-04")
+
+    def test_token_caps_and_loop_bounds(self):
+        self.assertFires("sec08_nocap", "TRISU-SEC-08")
+        self.assertQuiet("sec08_ok", "TRISU-SEC-08")
+        self.assertFires("mcp05_unbounded", "TRISU-MCP-05")
+        self.assertQuiet("mcp05_ok", "TRISU-MCP-05")
 
 
 if __name__ == "__main__":
