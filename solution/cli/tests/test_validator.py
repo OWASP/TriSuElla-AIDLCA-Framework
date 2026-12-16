@@ -1129,5 +1129,87 @@ class AgenticCheckTests(unittest.TestCase):
         self.assertQuiet("mcp05_ok", "TRISU-MCP-05")
 
 
+class PackageLayoutTests(unittest.TestCase):
+    """The scanner is split into the trisuella_cli package (ADR-0023); these keep the split safe."""
+    ROOT = HERE.parents[2]
+    PKG = HERE.parent / "trisuella_cli"
+
+    def test_shim_reexports_every_public_and_private_name(self):
+        import importlib
+        for name in tv.trisuella_cli.MODULES:
+            module = importlib.import_module(f"trisuella_cli.{name}")
+            for attr in vars(module):
+                if not attr.startswith("__"):
+                    self.assertTrue(hasattr(tv, attr), f"trisu_validator does not re-export {name}.{attr}")
+
+    def test_modules_import_only_from_earlier_modules(self):
+        import ast
+        order = list(tv.trisuella_cli.MODULES)
+        for name in order:
+            tree = ast.parse((self.PKG / f"{name}.py").read_text(encoding="utf-8"))
+            for node in ast.walk(tree):
+                if isinstance(node, ast.ImportFrom) and node.level == 1 and node.module in order:
+                    self.assertLess(order.index(node.module), order.index(name),
+                                    f"{name} imports from later module {node.module}")
+
+    def test_scanner_skips_every_package_module_by_real_path(self):
+        on_disk = {p.resolve() for p in self.PKG.glob("*.py")} | {(HERE.parent / "trisu_validator.py").resolve()}
+        self.assertEqual(set(tv.SELF_PATHS), on_disk)
+        with tempfile.TemporaryDirectory() as tmp:
+            place(tmp, "eval_sink.py.txt", "src/trisuella_cli/core.py")
+            code, out = run("audit", "--target", tmp)
+            self.assertEqual(code, 1, "a file named like a package module elsewhere is still scanned")
+
+    def test_version_has_one_source(self):
+        pyproject = (HERE.parent / "pyproject.toml").read_text(encoding="utf-8")
+        self.assertIn('dynamic = ["version"]', pyproject)
+        self.assertIn('attr = "trisuella_cli._version.VERSION"', pyproject)
+        project_table = pyproject.split("[project]", 1)[1].split("\n[", 1)[0]
+        self.assertNotRegex(project_table, r'(?m)^version\s*=')
+        self.assertNotIn("version=", (HERE.parent / "setup.py").read_text(encoding="utf-8"))
+        self.assertEqual(tv.VERSION, tv.trisuella_cli.__version__)
+        code, out = run("--help")
+        self.assertIn(f"v{tv.VERSION}", out)
+
+
+class ReleasePipelineTests(unittest.TestCase):
+    """Checks on the workflows and release build inputs (ADR-0023), read as text (no YAML dependency)."""
+    ROOT = HERE.parents[2]
+    WORKFLOWS = ROOT / ".github" / "workflows"
+
+    def test_every_action_is_pinned_to_a_commit_sha(self):
+        uses = re.compile(r"^\s*(?:-\s*)?uses:\s*([^\s#]+)")
+        for wf in sorted(self.WORKFLOWS.glob("*.yml")):
+            for n, line in enumerate(wf.read_text(encoding="utf-8").splitlines(), 1):
+                m = uses.match(line)
+                if m and not m.group(1).startswith("./"):
+                    self.assertRegex(m.group(1), r"@[0-9a-f]{40}$", f"{wf.name}:{n} is not pinned to a SHA")
+
+    def test_release_workflow_grants_permissions_per_job(self):
+        text = (self.WORKFLOWS / "release.yml").read_text(encoding="utf-8")
+        self.assertRegex(text, r"(?m)^permissions: \{\}$")
+        self.assertNotIn("secrets.", text, "PyPI upload uses trusted publishing, not a stored token")
+        self.assertNotIn("pull_request", text)
+        jobs = re.split(r"(?m)^  (?=[a-z][\w-]*:\n)", text.split("\njobs:\n", 1)[1])
+        body = {j.split(":", 1)[0]: j for j in jobs if j.strip()}
+        self.assertEqual(set(body), {"build", "publish-pypi", "github-release"})
+        self.assertIn("contents: read", body["build"])
+        self.assertNotIn("contents: write", body["build"] + body["publish-pypi"])
+        self.assertIn("environment:", body["publish-pypi"])
+        self.assertNotIn("id-token", body["github-release"])
+
+    def test_release_build_tools_are_hash_pinned(self):
+        reqs = (HERE.parent / "requirements-release.txt").read_text(encoding="utf-8")
+        entries = re.findall(r"(?m)^([A-Za-z0-9_.-]+)==([\w.]+) \\\n\s+--hash=sha256:[0-9a-f]{64}$", reqs)
+        names = [n.lower() for n, _ in entries]
+        self.assertEqual(sorted(names), ["build", "packaging", "pyproject-hooks", "setuptools"])
+        self.assertEqual(len(re.findall(r"(?m)^[A-Za-z0-9_.-]+==", reqs)), len(entries))
+
+    def test_dependabot_watches_actions_and_release_tools(self):
+        text = (self.ROOT / ".github" / "dependabot.yml").read_text(encoding="utf-8")
+        self.assertIn('package-ecosystem: "github-actions"', text)
+        self.assertIn('directory: "/solution/cli"', text)
+
+
 if __name__ == "__main__":
     unittest.main()

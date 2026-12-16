@@ -700,6 +700,8 @@ Once approved, the AI generates the code and appends the mandatory checklist:
 
 The framework includes `solution/cli/trisu_validator.py`, a zero-dependency CLI written entirely in Python's standard library.
 
+The code lives in the `solution/cli/trisuella_cli/` package, and `trisu_validator.py` is the entry point that loads it (ADR-0023). Releases are built by `.github/workflows/release.yml` with `SHA256SUMS` and a signed build provenance attestation; see the CLI README for how to verify a download.
+
 ### 3.1 Turnkey Execution & Command Reference
 
 You can run the CLI through any of these three frictionless methods:

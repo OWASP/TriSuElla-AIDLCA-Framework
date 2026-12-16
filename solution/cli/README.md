@@ -69,6 +69,16 @@ trisu matrix
 trisu init --target ./my-app
 ```
 
+### Code layout
+The code is in the `trisuella_cli/` package next to this file, one module per subject (ADR-0023). `trisu_validator.py` is the entry point: it loads the package, so the commands above work unchanged. To use the CLI elsewhere, copy the whole `solution/cli` folder, not the single file. The version is set only in `trisuella_cli/_version.py`.
+
+### Releases and how to check a download
+Pushing an annotated tag `vX.Y.Z` on a merged commit runs `.github/workflows/release.yml`. It checks the tag against `_version.py`, runs the tests and gates, builds with hash-pinned tools, writes `SHA256SUMS`, signs a build provenance attestation and, after a maintainer approves, publishes to PyPI with trusted publishing (no stored token). To check a file you downloaded:
+```bash
+sha256sum -c SHA256SUMS
+gh attestation verify trisuella_cli-X.Y.Z-py3-none-any.whl --repo OWASP/TriSuElla-AIDLCA-Framework
+```
+
 ---
 
 ## 🛠 Commands Matrix

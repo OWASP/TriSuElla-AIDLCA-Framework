@@ -41,6 +41,7 @@ Unchanged: `wiki/` (GitHub Wiki source must stay flat), `.github/workflows/`, `C
 - `tests/` directories are now **scanned** by `audit` and `shadow`. Use `--exclude-dir tests` to opt out; skips are printed.
 - Lines containing a URL are no longer truncated before pattern matching (this had hidden findings such as `verify=False` on any line with `https://`).
 - The validator is skipped by its real path, not by file name, so a file named `trisu_validator.py` elsewhere is scanned.
+- Since ADR-0023 the code lives in `solution/cli/trisuella_cli/`; `trisu_validator.py` is a small entry point that loads it. Copy the whole `solution/cli` folder, not the single file. Commands and `pip install -e solution/cli` are unchanged.
 - `trisu rules` prints computed counts only (no hardcoded "338").
 - New: `trisu map` writes `framework/rules/ENFORCEMENT-MAP.md`; CI runs `trisu map --check`.
 - New: scanner unit tests in `solution/cli/tests/`.
