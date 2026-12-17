@@ -1,7 +1,7 @@
 # 📖 OWASP TriSuElla — Continuous Trust & Assurance Platform Master Usage Guide (v3.4.0)
 
 > **Continuous Trust, Security, AI & Compliance Platform for Digital and AI Systems**  
-> **Software Version**: 3.4.0 | **Framework Version**: 3.4.0 | **Status**: Institutionalized (Production & DevSecOps Ready)  
+> **Software Version**: 3.4.0 | **Framework Version**: 3.4.0 | **Status**: Rules documented; the CLI gate enforces 27 of 237 rules  
 > **Total Checks**: 338 | **Rules**: 237 | **Domain Families**: 33  
 > **Author**: [Bhaskar Puppala (PATEL)](https://www.linkedin.com/in/bhaskerkpatel/)  
 
@@ -1123,7 +1123,7 @@ No autonomous agent is permitted to deploy to production, modify production data
 
 ## 🧰 The Prompt Template Library (28 Prompts)
 
-The `framework/guides/prompts/` directory contains 28 production-ready prompt templates:
+The `framework/guides/prompts/` directory contains 28 prompt templates:
 - **Planning (`prompts/planning/`)**: Kickoff, requirements gathering, STRIDE/STRIDE-AI threat modeling, and architecture security review.
 - **Build (`prompts/build/`)**: Secure API endpoint generation, security code review, hardened Dockerfiles, and database schemas.
 - **Test (`prompts/test/`)**: API security testing, PyRIT/Garak prompt injection suites, dependency scanning, and secret audit setup.

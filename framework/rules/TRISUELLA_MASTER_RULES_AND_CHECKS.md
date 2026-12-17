@@ -1,5 +1,5 @@
 # 🔱 TriSuElla: Continuous Trust & Assurance Platform
-**Version**: 3.4.0 | **Status**: Institutionalized | **Author**: Bhaskar Puppala (PATEL) ([LinkedIn](https://www.linkedin.com/in/bhaskerkpatel/)) | **Engines**: TRI (Trust), SU (Secure), ELLA (Evaluate-Learn-Look-Act)
+**Version**: 3.4.0 | **Status**: Documented; 27 of 237 rules enforced by the CLI | **Author**: Bhaskar Puppala (PATEL) ([LinkedIn](https://www.linkedin.com/in/bhaskerkpatel/)) | **Engines**: TRI (Trust), SU (Secure), ELLA (Evaluate-Learn-Look-Act)
 
 This document consolidates all TriSuElla rules, security checklists, and continuous validation protocols into a single reference for conventional enterprise systems, Generative AI, and autonomous multi-agent swarms.
 
@@ -939,7 +939,7 @@ The framework includes specialized tooling to visualize and enforce governance i
 - **TRISU-ISMS-02 [HIGH]**: **Risk Treatment & Statement of Applicability (SoA)**. Version-controlled Statement of Applicability (SoA) accounting for all 93 Annex A controls with zero unjustified omissions.
     - *Verification*: SoA document in `docs/compliance/iso27001-soa.md` verified against repository components.
 - **TRISU-ISMS-03 [CRITICAL]**: **Technological Controls Verification (Annex A.8)**. Automated enforcement of privileged access (A.8.2), vulnerability management (A.8.8), network security (A.8.20), cryptography (A.8.24), and secure coding (A.8.28).
-    - *Verification*: `trisu audit` verifies 100% compliance with Annex A.8 technical invariants.
+    - *Verification*: `trisu audit` checks the in-code invariants listed in the enforcement map; the rest of Annex A.8 is verified by review.
 - **TRISU-ISMS-04 [HIGH]**: **Internal Audit & Continual Improvement Cycle**. Bi-annual internal audits and root-cause corrective actions with strict SLAs (< 48h for Critical, < 30d for High).
     - *Verification*: Audit log shows closed corrective actions and verified re-test artifacts.
 

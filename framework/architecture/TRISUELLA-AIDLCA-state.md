@@ -9,10 +9,10 @@
 ## 📊 Current Status
 - **Project**: OWASP TriSuElla-AIDLCA Governance Institutionalization
 - **Version**: 3.4.0 (Continuous Trust, Security, AI & Compliance Platform Release)
-- **Current Phase**: **INSTITUTIONALIZED PRODUCTION & ECOSYSTEM ADOPTION**
-- **Current Stage**: Fully Codified, Validated, Crosswalked, and CI/CD Gated
+- **Current Phase**: **Pilot hardening toward v3.5** (see the [ADR log](adr/README.md))
+- **Current Stage**: Rules documented; CI gate enforces 27 of 237 rules
 - **Last Updated**: 2026-09-14
-- **Rule documentation**: 100% · **Scanner enforcement**: 11.4% (27 of 237 rules) · **Agent runtime**: Designed
+- **Rule documentation**: all 237 rules · **Scanner enforcement**: 11.4% (27 of 237 rules) · **Agent runtime**: Designed
 
 ---
 
@@ -58,7 +58,7 @@ The following 33 rule domains are fully integrated and enforced via master speci
 - Established the `TRISU-` rule standard as the core governance logic.
 
 ### Phase 2: Multi-Cloud CSPM & Multi-Agent Architecture (Completed)
-- Institutionalized 14 CSPM controls across AWS, Azure, GCP, Alibaba, and OCI.
+- Documented 14 CSPM controls (guidance, no scanner code yet) across AWS, Azure, GCP, Alibaba, and OCI.
 - Codified 8-agent autonomous development pipeline with TRISU-ZTP message envelopes.
 
 ### Phase 3: Zero Trust Code, Supply Chain & Turnkey Tooling (Completed - v3.0)
@@ -68,7 +68,7 @@ The following 33 rule domains are fully integrated and enforced via master speci
 - Implemented automated GitHub Actions CI/CD gate with OASIS SARIF 2.1.0 Code Scanning upload.
 
 ### Phase 4: Production CI/CD Gate Verification & Turnkey Patch (Completed - v3.0.1)
-- Verified live GitHub Actions CI/CD Policy Gate (Run `34675720411`) with 100% success across all 23 pipeline steps.
+- Verified live GitHub Actions CI/CD Policy Gate (Run `34675720411`) with 100% success across all 23 pipeline steps. <!-- evidence: GitHub Actions run 34675720411 -->
 - Validated dual SARIF 2.1.0 uploading and CycloneDX AI v1.6 AI-BoM build archiving.
 - Packaged turnkey zero-dependency local wrappers (`trisu.cmd`, `trisu`) and pip package `trisuella-cli` v3.0.1.
 

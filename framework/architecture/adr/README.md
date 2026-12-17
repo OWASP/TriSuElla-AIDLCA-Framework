@@ -18,7 +18,7 @@ A capability is never described above the status its evidence supports.
 | [ADR-0003](ADR-0003-open-core-commercial.md) | Open core: commercial editions alongside Apache-2.0 | Approved | Designed |
 | [ADR-0004](ADR-0004-adopt-techniques-not-tools.md) | Adopt techniques from third-party scanners, do not redistribute them | Approved | In development |
 | [ADR-0005](ADR-0005-manual-release-push.md) | Maintainer reviews and pushes to the remote manually | Approved | Implemented |
-| [ADR-0006](ADR-0006-truthful-status-labels.md) | Evidence-based status labels for every capability claim | Proposed | - |
+| [ADR-0006](ADR-0006-truthful-status-labels.md) | Evidence-based status labels for every capability claim | Proposed | Tested (local patch 0034, not merged) |
 | [ADR-0007](ADR-0007-high-risk-model-loading.md) | Default-deny policy for high-risk model loading (`trust_remote_code`, pickle weights) | Proposed | - |
 | [ADR-0008](ADR-0008-agentic-threat-taxonomy.md) | Anchor agentic threats on OWASP Top 10 for Agentic Applications 2026 + MITRE ATLAS | Proposed | - |
 | [ADR-0009](ADR-0009-machine-readable-rulebook.md) | Machine-readable rule registry as the single source of truth | Proposed | - |

@@ -77,7 +77,7 @@ Ensures multi-cloud and container infrastructure maintains continuous zero-trust
   - Continuous runtime cloud configuration drift detection.
 
 ### 6. Layer 6: Privacy & Data Protection
-Guarantees data sovereignty, user rights enforcement, and strict boundary controls for sensitive datasets and vector embeddings.
+Sets rules for data sovereignty, user rights enforcement, and strict boundary controls for sensitive datasets and vector embeddings.
 - **Mapped Standards**: EU General Data Protection Regulation (GDPR), India Digital Personal Data Protection Act 2023 (DPDP Act), ISO/IEC 27701, NIST Privacy Framework, L0–L4 Data Classification Standard.
 - **Key Enforcements**:
   - Strict air-gapping preventing production customer data from leaking into LLM training corpora.

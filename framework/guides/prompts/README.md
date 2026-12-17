@@ -15,11 +15,11 @@ For the best results, these prompts assume the TRISUELLA-AIDLCA SDF core rules a
 
 | Category | Suite | Mapped Invariants | Status |
 |---|---|---|:---:|
-| **Planning & Threat Modeling** | [planning/requirements-and-threat-model.md](planning/requirements-and-threat-model.md) | P-01 to P-05 (STRIDE, STRIDE-AI) | **100%** |
-| **Secure Code Generation & Build**| [build/secure-code-generation.md](build/secure-code-generation.md) | B-01 to B-06 (20-item checklist, ZTC) | **100%** |
-| **Testing & Adversarial Hardening** | [test/security-testing.md](test/security-testing.md) | T-01 to T-06 (PyRIT, Garak, SAST) | **100%** |
-| **AI & Multi-Agent Architecture** | [ai-agents/ai-agent-security-prompts.md](ai-agents/ai-agent-security-prompts.md) | A-01 to A-06 (MCP sandboxing, ZTP) | **100%** |
-| **Global Regulatory Compliance** | [compliance/compliance-prompts.md](compliance/compliance-prompts.md) | C-01 to C-05 (DPDPA, GDPR, HIPAA) | **100%** |
+| **Planning & Threat Modeling** | [planning/requirements-and-threat-model.md](planning/requirements-and-threat-model.md) | P-01 to P-05 (STRIDE, STRIDE-AI) | **Complete** |
+| **Secure Code Generation & Build**| [build/secure-code-generation.md](build/secure-code-generation.md) | B-01 to B-06 (20-item checklist, ZTC) | **Complete** |
+| **Testing & Adversarial Hardening** | [test/security-testing.md](test/security-testing.md) | T-01 to T-06 (PyRIT, Garak, SAST) | **Complete** |
+| **AI & Multi-Agent Architecture** | [ai-agents/ai-agent-security-prompts.md](ai-agents/ai-agent-security-prompts.md) | A-01 to A-06 (MCP sandboxing, ZTP) | **Complete** |
+| **Global Regulatory Compliance** | [compliance/compliance-prompts.md](compliance/compliance-prompts.md) | C-01 to C-05 (DPDPA, GDPR, HIPAA) | **Complete** |
 
 ---
 

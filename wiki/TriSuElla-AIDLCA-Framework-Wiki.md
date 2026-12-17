@@ -1,7 +1,7 @@
 # 🔱 OWASP TriSuElla-AIDLCA Master Wiki
 
 > **Continuous Trust, Security, AI & Compliance Platform for Digital and AI Systems**  
-> **Software Version**: 3.4.0 | **Framework Version**: 3.4.0 | **Status**: Institutionalized (Production-Ready, DevSecOps-Ready & CI-Verified)  
+> **Software Version**: 3.4.0 | **Framework Version**: 3.4.0 | **Status**: Rules documented; the CLI gate enforces 27 of 237 rules  
 > **Consolidated Invariants**: 338 Checks | **Rules**: 237 | **Domain Families**: 33  
 > **Author**: [Bhaskar Puppala (PATEL)](https://www.linkedin.com/in/bhaskerkpatel/)  
 > **Repositories**:  

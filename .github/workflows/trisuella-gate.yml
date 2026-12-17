@@ -48,6 +48,10 @@ jobs:
         run: |
           python -m unittest discover -s solution/cli/tests -v
 
+      - name: Block Unsupported Claims in Docs (ADR-0006)
+        run: |
+          python .github/scripts/check_claims.py
+
       - name: Verify Framework Artifacts & Templates
         run: |
           python solution/cli/trisu_validator.py check

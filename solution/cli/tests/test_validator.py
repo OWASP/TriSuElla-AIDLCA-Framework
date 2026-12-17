@@ -1262,3 +1262,41 @@ class SeverityGateTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ClaimsCheckTests(unittest.TestCase):
+    """The docs check that blocks unsupported capability claims (ADR-0006)."""
+    ROOT = HERE.parents[2]
+
+    @classmethod
+    def setUpClass(cls):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location(
+            "check_claims", cls.ROOT / ".github" / "scripts" / "check_claims.py")
+        cls.cc = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.cc)
+
+    def test_overclaim_is_flagged_in_any_doc(self):
+        hits = self.cc.scan_text("framework/rules/x.md", "**Status**: Production-Ready\n")
+        self.assertEqual([h[1] for h in hits], ["Production-Ready"])
+
+    def test_percent_is_flagged_only_in_claim_docs(self):
+        text = "- 100% of VMs enforce IMDSv2\n"
+        self.assertEqual(self.cc.scan_text("framework/rules/rule-details/a.md", text), [])
+        self.assertEqual(len(self.cc.scan_text("solution/README.md", text)), 1)
+        self.assertEqual(len(self.cc.scan_text("wiki/Home.md", text)), 1)
+
+    def test_claim_about_the_tool_is_flagged_anywhere(self):
+        hits = self.cc.scan_text("framework/rules/a.md", "`trisu audit` verifies 100% compliance\n")
+        self.assertEqual(len(hits), 1)
+
+    def test_evidence_comment_and_code_fences_are_allowed(self):
+        text = ("All 23 steps passed: 100% <!-- evidence: run 123 -->\n"
+                "```\nproduction-ready\n```\n")
+        self.assertEqual(self.cc.scan_text("README.md", text), [])
+        self.assertEqual(len(self.cc.scan_text("README.md", "100% <!-- evidence: -->\n")), 1)
+
+    def test_repository_docs_are_clean(self):
+        out = subprocess.run([sys.executable, str(self.ROOT / ".github" / "scripts" / "check_claims.py")],
+                             capture_output=True, text=True)
+        self.assertEqual(out.returncode, 0, out.stdout[-2000:])

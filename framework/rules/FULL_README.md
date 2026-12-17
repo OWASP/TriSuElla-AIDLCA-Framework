@@ -21,7 +21,7 @@ The name **TriSuElla** represents the convergence of three foundational forces, 
 **Version**: 3.4.0
 **Author**: [Bhaskar Puppala (PATEL)](https://www.linkedin.com/in/bhaskerkpatel/)
 **Last Updated**: 2026-09-14
-**Status**: Institutionalized Release (Production-Ready, DevSecOps-Ready & CI-Verified)
+**Status**: Rules documented; the CLI gate enforces 27 of 237 rules ([enforcement map](ENFORCEMENT-MAP.md))
 **Total Consolidated Checks**: 338 (across 33 domains, 237 unique rules)
 
 ---
@@ -448,11 +448,11 @@ Ready-to-use prompts for every stage of the TRISUELLA-AIDLCA workflow. Copy, fil
 - **Enhanced CycloneDX AI v1.6 AI-BOM Schema** — Added model reconciliation properties (`sanctioned_status`, `approval_ref`) and updated master inventory to 305 checks across 26 domains and 204 unique rules.
 
 ### v3.0.1 (2026-09-12) - Production CI/CD Gate Verification & Turnkey Patch
-- **Live CI/CD Policy Gate Verification** — Verified remote GitHub Actions run `34675720411` with 100% success across all 23 pipeline steps (artifact readiness, AST blocking audit, open source supply chain verification, rules index validation, CycloneDX AI-BoM generation, and dual OASIS SARIF 2.1.0 uploads).
+- **Live CI/CD Policy Gate Verification** — Verified remote GitHub Actions run `34675720411` with 100% success across all 23 pipeline steps <!-- evidence: GitHub Actions run 34675720411 --> (artifact readiness, AST blocking audit, open source supply chain verification, rules index validation, CycloneDX AI-BoM generation, and dual OASIS SARIF 2.1.0 uploads).
 - **Universal Multi-Platform CI/CD Support** — Validated zero-dependency local execution (`trisu.cmd`, `trisu`, `python trisu_validator.py`) and provided turnkey integration patterns for GitLab CI (`artifacts:reports:sast`), Azure DevOps (`PublishSecurityAnalysisLogs@3`), and Bitbucket/Jenkins.
 - **Supply Chain & Reporting Hygiene** — Added `*.sarif` to `.gitignore` to maintain clean source trees while archiving build-time governance artifacts.
 
-### v3.0 (2026-09-12) - Institutionalized Release
+### v3.0 (2026-09-12)
 - **Zero Trust Code (ZTC) Extension (`TRISU-ZTC-01..08`)** — Enforced 8 in-code security invariants: explicit boundary validation, scoped object authorization, zero ambient credentials, deterministic fail-closed, banned dynamic deserialization, in-code audit telemetry, prohibited shell execution (`shell=True`), and agent tool confinement with mandatory HITL approval.
 - **Open Source Security & Supply Chain (OSS) Extension (`TRISU-OSS-01..06`)** — Governed direct and transitive dependencies, deterministic lockfile pinning, build-time integrity hashing, copyleft license contamination checks, typosquatting defense, and CycloneDX SBOM/AI-BoM attestation.
 - **Turnkey CLI & Packaging (`solution/cli`)** — Upgraded `trisu_validator.py` to v3.0 with AST-based static scanning, root discovery, domain breakdowns, `trisu oss` supply chain auditor, root convenience wrappers (`trisu.cmd`, `trisu`), and pip packaging (`pyproject.toml`, `setup.py`) for global `trisu` command execution.
@@ -460,7 +460,7 @@ Ready-to-use prompts for every stage of the TRISUELLA-AIDLCA workflow. Copy, fil
 
 ### v2.5 (2026-04-01)
 - **Unified Master Rulebook** — Consolidated **291 rules and checks** across 25 categories into `TRISUELLA_MASTER_RULES_AND_CHECKS.md`.
-- **Full-Spectrum Multi-Cloud CSPM & Auditing Standard (`TRISU-CSPM`)** — Institutionalized 14 enterprise-grade CSPM controls across the top 5 cloud providers (**AWS**, **Microsoft Azure**, **Google Cloud Platform**, **Alibaba Cloud (Aliyun)**, and **Oracle Cloud Infrastructure**):
+- **Full-Spectrum Multi-Cloud CSPM & Auditing Standard (`TRISU-CSPM`)** — Documented 14 enterprise-grade CSPM controls across the top 5 cloud providers (**AWS**, **Microsoft Azure**, **Google Cloud Platform**, **Alibaba Cloud (Aliyun)**, and **Oracle Cloud Infrastructure**):
   - `TRISU-CSPM-01` to `TRISU-CSPM-08`: Continuous CSPM & CIS Level 2 scanning, Workload IAM & Non-Human Identity (NHI) federation, Storage WORM compliance locks, Private network perimeter isolation, Tamper-evident multi-region audit trails, Automated drift remediation, Dedicated Cloud HSM / CMK key management, and Sovereign region geofencing.
   - `TRISU-CSPM-09` to `TRISU-CSPM-14`: Kubernetes Security Posture Management (**KSPM** - EKS/AKS/GKE/ACK/OKE), Database & Data Store Posture (**DSPM** - RDS/Cosmos/Cloud SQL/PolarDB/Autonomous DB), Compute & AI/ML Workload Posture (**AI-CSPM / CWPP** - IMDSv2, SageMaker/Azure OpenAI/Vertex/PAI/GenAI), Cloud Infrastructure Entitlements (**CIEM** - dormant credential revocation & PCI < 15), Cloud Edge WAF & Anti-DDoS Ingress, and Shift-Left Infrastructure-as-Code (**IaC**) pre-flight scanning.
   - Comprehensive **14-Domain Technical Crosswalk Matrix** providing exact operational parity across all 5 major CSPs.
@@ -514,7 +514,7 @@ Original TRISUELLA-AIDLCA rules kit, made platform-independent.
 
 ## 🗺️ Next-Generation Upgrades & Roadmap
 
-### ✅ Completed & Institutionalized in v3.0
+### ✅ Completed in v3.0
 1. **MCP (Model Context Protocol) Security Specification (`TRISU-MCP-01..06`)** — COMPLETED: Tool schema sanitization, recursive loop bounds, and out-of-band human authorization.
 2. **EU AI Act High-Risk Compliance (`TRISU-EUAI-01..07`)** — COMPLETED: Articles 9–15 high-risk classification and CE marking pre-deployment gates.
 3. **Agentic Identity & Token Delegation (`TRISU-AIAM-01..05`)** — COMPLETED: RFC 8693 token exchange, ephemeral credentials, and SPIFFE/mTLS workload isolation.
