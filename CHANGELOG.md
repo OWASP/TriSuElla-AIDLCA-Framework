@@ -1,0 +1,122 @@
+# Changelog
+
+All notable changes to the `trisu` CLI and the TriSuElla framework files.
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and versions follow [Semantic Versioning](https://semver.org/).
+
+## Unreleased (planned 3.5.0)
+
+This release makes the gate stricter and more honest. Most projects that
+passed under 3.4.0 will see new findings on their first run. Read
+**Upgrade notes** before you upgrade a pipeline that must stay green.
+
+### Upgrade notes: what may fail on the first run
+
+- **AI-BoM model pinning (ADR-0019).** Each model in the AI-BoM needs a
+  `trisuella:deployment` property and a pinned version, ID or verified
+  digest. Unpinned models fail `shadow`.
+- **MCP client configs are scanned (ADR-0021).** Servers launched with an
+  unpinned `npx`, `uvx` or similar package, reached over plain HTTP to a non-local host, or given the whole disk or home folder, fail.
+- **`oss` checks every dependency manifest.** Each manifest needs a lockfile
+  beside it, and a manifest that cannot be read fails closed. In our test run
+  on six public AI repositories, four failed this check.
+- **New LLM and agentic checks (ADR-0022).** New HIGH and CRITICAL findings
+  for model output that reaches `eval`, a shell or SQL; prompts built from
+  user input; agent tools that run shell commands; dangerous built-in tools;
+  and agent loops with no step limit. TRISU-SEC-08 (no output token limit) is
+  MEDIUM and advisory unless you list MEDIUM (see below).
+- **Only CRITICAL and HIGH block by default.** MEDIUM and LOW findings are
+  printed as advisory and still exported to SARIF and OCSF. List them in
+  `governance.blocking_severities` to make them block. That setting can
+  only tighten the gate: removing CRITICAL or HIGH has no effect.
+- **Waivers last at most 30 days.** A waiver with a longer or missing expiry
+  is rejected. A malformed waiver file rejects every waiver in it.
+  TRISU-ZTC-03 (hard-coded secrets) cannot be waived.
+- **Pull requests are judged by the base branch's policy (ADR-0018).**
+  Changes a PR makes to `trisuella.config.yaml`, waivers or the AI-BoM take
+  effect only after merge.
+- **Scan limits.** Code files over 5 MB block as an incomplete scan instead
+  of being skipped; exclude generated directories with `--exclude-dir`.
+  Files that cannot be read or parsed also block (fail closed). The CI job
+  stops after 15 minutes.
+- **Templates pin `rev: v3.5.0`** for the pre-commit hook. `trisu init` no
+  longer overwrites existing files unless you pass `--force`.
+- **Python 3.9 or later** is required.
+- **Copy the whole `solution/cli` folder** if you vendor the CLI. The
+  scanner is now a package (`trisuella_cli/`) behind the same
+  `trisu_validator.py` entry point.
+
+### Security fixes
+
+From the threat model (`framework/architecture/threat-model.md`):
+
+- TM-01: secrets after a `#` comment marker were missed.
+- TM-02: files were skipped by base name anywhere in the tree.
+- TM-03: Markdown and other text files were not scanned for secrets.
+- TM-04: matched secret text was printed to the console and SARIF. Matches
+  are now redacted.
+- TM-05: file symlinks pointing outside the scan root were followed.
+- TM-06: `trisu init` overwrote existing files without asking.
+- TM-07: the template pre-commit hook ran a path that exists only in this
+  repository.
+- TM-09 (mitigated): a pull request could weaken its own gate.
+- TM-10: `blocking_severities` was never read.
+- TM-12: personal assistant settings were committed to the repository.
+- TM-13: the local UI loaded fonts from a third party.
+- TM-14: with `--target`, the scanner used its own AI-BoM and config instead
+  of the scanned repository's.
+
+### Added
+
+- OCSF 1.10.0 Detection Finding output next to SARIF 2.1.0 (ADR-0017).
+- Run metadata shared by SARIF and OCSF (tool version, policy source, limits).
+- Time-boxed waivers with an owner, reason and expiry (ADR-0010 amendment 1).
+- MCP config scanning (ADR-0021) and AI-BoM model pinning (ADR-0019).
+- LLM and agentic code checks (ADR-0022).
+- `trisu map --check`: reports which rules the scanner actually enforces.
+- Release pipeline (ADR-0023): builds from hash-pinned tools, publishes to
+  PyPI through trusted publishing, and attaches `SHA256SUMS` and build
+  provenance to each GitHub release.
+- `SECURITY.md` disclosure policy and `CODEOWNERS`.
+- Architecture decision records ADR-0001 to ADR-0023, a threat model and a
+  security architecture.
+
+### Changed
+
+- TRISU-ZTC-04 now reports only catch-all empty exception handlers.
+- Precision fixes from validation against public repositories; SARIF paths
+  are relative to the scan target.
+- Status labels in the docs now say what is built and what is planned, and
+  standard citations were corrected.
+- GitHub Actions are pinned to full commit SHAs, kept current by Dependabot.
+
+### Removed
+
+- `.claude/settings.local.json` from version control.
+
+### Known limits
+
+- The scanner enforces 27 of 237 framework rules (11.4%). The rest are
+  guidance. `trisu map` lists which are which.
+- Checks are pattern and AST based. They can be evaded and are not a
+  complete security review.
+- Signed tags and template integrity checks (ADR-0020) are designed but not
+  built.
+
+### How to check a download
+
+Each GitHub release carries `SHA256SUMS` and a build provenance attestation.
+
+```sh
+sha256sum -c SHA256SUMS
+gh attestation verify trisuella_cli-3.5.0-py3-none-any.whl --repo OWASP/TriSuElla-AIDLCA-Framework
+```
+
+### Before tagging 3.5.0
+
+- Set `VERSION` in `solution/cli/trisuella_cli/_version.py` to `3.5.0`.
+- Push an annotated tag `v3.5.0` on the default branch.
+
+## 3.4.0
+
+Baseline before this changelog was started.
