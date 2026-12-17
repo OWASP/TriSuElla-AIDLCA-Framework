@@ -7,10 +7,58 @@ import re
 import ast
 from pathlib import Path
 
-from .core import SECRET_PATTERNS, SENSITIVE_RULES, _strip_inline_comment, is_placeholder, redacted
+from .core import (SECRET_PATTERNS, SENSITIVE_RULES, _strip_inline_comment, is_dotenv, is_placeholder,
+                   password_literal, redacted)
 from .ztc import ASTSecurityScanner, AST_COVERED_PATTERNS, _scan_incomplete
 from .agentic import AgenticCodeScanner
 from .shadow import SHADOW_ENDPOINT_PATTERNS, SHADOW_KEY_PATTERNS, ShadowAIScanner
+
+
+# TRISU-ZTC-07: child_process bound to another name. `const cp = require('child_process')` or
+# `import * as cp from 'node:child_process'` makes `cp.exec(...)` a shell call; destructuring
+# (`const { exec: run } = require('child_process')`) makes the bare name one. execFile and spawn
+# take an argument list and are not reported.
+_CP_MODULE = r"""['"](?:node:)?child_process['"]"""
+_CP_NAMESPACE = (
+    re.compile(r"""\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*require\s*\(\s*""" + _CP_MODULE + r"""\s*\)"""),
+    re.compile(r"""\bimport\s+\*\s+as\s+([A-Za-z_$][\w$]*)\s+from\s+""" + _CP_MODULE),
+    re.compile(r"""\bimport\s+([A-Za-z_$][\w$]*)\s+from\s+""" + _CP_MODULE),
+)
+_CP_DESTRUCTURE = (
+    re.compile(r"""\b(?:const|let|var)\s*\{([^}]*)\}\s*=\s*require\s*\(\s*""" + _CP_MODULE + r"""\s*\)"""),
+    re.compile(r"""\bimport\s*\{([^}]*)\}\s*from\s+""" + _CP_MODULE),
+)
+_CP_SHELL_FUNCS = ("exec", "execSync")
+
+
+def child_process_aliases(text: str):
+    """Names bound to the child_process module, and local names bound to its exec functions."""
+    modules, funcs = set(), set()
+    for pattern in _CP_NAMESPACE:
+        modules.update(m.group(1) for m in pattern.finditer(text))
+    for pattern in _CP_DESTRUCTURE:
+        for m in pattern.finditer(text):
+            for part in m.group(1).split(","):
+                bits = re.split(r"\s*(?::|\bas\b)\s*", part.strip())
+                if bits and bits[0] in _CP_SHELL_FUNCS:
+                    funcs.add(bits[-1] if len(bits) > 1 and bits[-1] else bits[0])
+    modules.discard("child_process")  # the literal name has its own pattern
+    return modules, funcs
+
+
+def child_process_alias_patterns(text: str) -> list:
+    """Per-file ZTC-07 patterns for the aliases found in `text` (empty for most files)."""
+    if "child_process" not in text:
+        return []
+    modules, funcs = child_process_aliases(text)
+    patterns = []
+    for name in sorted(modules):
+        patterns.append((re.compile(r"(?<![\w$.])" + re.escape(name) + r"\s*\.\s*exec(?:Sync)?\s*\("),
+                         "CRITICAL", "TRISU-ZTC-07", f"Shell Command Execution (child_process.exec as {name})"))
+    for name in sorted(funcs):
+        patterns.append((re.compile(r"(?<![\w$.])" + re.escape(name) + r"\s*\("),
+                         "CRITICAL", "TRISU-ZTC-07", f"Shell Command Execution (child_process exec as {name})"))
+    return patterns
 
 
 def scan_file_for_ztc(fpath: Path, root_dir: Path) -> list:
@@ -64,6 +112,7 @@ def scan_file_for_ztc(fpath: Path, root_dir: Path) -> list:
         (re.compile(r"""\bshell\s*=\s*True\b"""), "CRITICAL", "TRISU-ZTC-07", "Unsafe Subprocess Shell Execution (shell=True)"),
         (re.compile(r"""\bos\.system\s*\("""), "CRITICAL", "TRISU-ZTC-07", "Direct OS Command Invocation (os.system)"),
         (re.compile(r"""\bchild_process\.exec(?:Sync)?\s*\("""), "CRITICAL", "TRISU-ZTC-07", "Shell Command Execution (child_process.exec)"),
+        (re.compile(r"""\brequire\s*\(\s*['"](?:node:)?child_process['"]\s*\)\s*\.\s*exec(?:Sync)?\s*\("""), "CRITICAL", "TRISU-ZTC-07", "Shell Command Execution (require('child_process').exec)"),
         
         # TRISU-ZTC-08: Autonomous Agent Tool Dispatch Confinement
         (re.compile(r"""\bexecute_tool_dynamically\s*\("""), "CRITICAL", "TRISU-ZTC-08", "Unconstrained Dynamic Tool Execution in Agent"),
@@ -76,6 +125,9 @@ def scan_file_for_ztc(fpath: Path, root_dir: Path) -> list:
 
     try:
         text = fpath.read_text(encoding="utf-8", errors="ignore")
+        if not ast_parsed:
+            ztc_patterns = ztc_patterns + child_process_alias_patterns(text)
+        dotenv = is_dotenv(fpath.name)
         for idx, line in enumerate(text.splitlines(), 1):
             stripped = _strip_inline_comment(line)
             for pattern, sev, rule_id, desc in ztc_patterns:
@@ -92,6 +144,10 @@ def scan_file_for_ztc(fpath: Path, root_dir: Path) -> list:
                     if not any(f[0] == rel_path and f[1] == idx and f[3] == rule_id for f in findings):
                         msg = redacted(desc, m.group(0)) if sensitive else f"{desc}: {stripped[:60]}..."
                         findings.append((rel_path, idx, sev, rule_id, msg))
+            # TRISU-ZTC-03: hardcoded password (raw line: a commented-out password still leaks)
+            pw = password_literal(line, dotenv)
+            if pw and not any(f[0] == rel_path and f[1] == idx and f[3] == "TRISU-ZTC-03" for f in findings):
+                findings.append((rel_path, idx, "CRITICAL", "TRISU-ZTC-03", redacted("Hardcoded Password Literal", pw)))
     except OSError as err:
         findings.append(_scan_incomplete(rel_path, err))
 

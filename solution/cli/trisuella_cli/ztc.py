@@ -24,12 +24,142 @@ def _looks_like_hub_repo_id(node) -> bool:
     return False
 
 
+# TRISU-ZTC-01: SQL text built from variables. A literal counts as SQL when it starts with a
+# statement keyword; f-strings, + concatenation, % formatting and .format() on it are dynamic.
+# Both kinds block at CRITICAL (maintainer decision 2026-12-17). Values filled in only from
+# self/cls attributes or ALL_CAPS constants (typically a table name set in code) are "config" and
+# get their own message, so triage can tell them from a parameter or local ("input").
+_SQL_START = re.compile(r"^\s*\(?\s*(?:SELECT|INSERT|UPDATE|DELETE|WITH|REPLACE|MERGE|UPSERT|CREATE|DROP|ALTER"
+                        r"|TRUNCATE|PRAGMA)\b", re.IGNORECASE)
+SQL_EXEC_METHODS = ("execute", "executemany", "executescript")
+_CONSTANT_NAME = re.compile(r"^_*[A-Z][A-Z0-9_]*$")
+
+
+def _sql_literal_text(node) -> str:
+    """Leading literal text of a string expression, or '' when it does not start with a literal."""
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return node.value
+    if isinstance(node, ast.JoinedStr):
+        first = node.values[0] if node.values else None
+        return first.value if isinstance(first, ast.Constant) and isinstance(first.value, str) else ""
+    if isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Add, ast.Mod)):
+        return _sql_literal_text(node.left)
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "format":
+        return _sql_literal_text(node.func.value)
+    return ""
+
+
+def _is_static_str(node) -> bool:
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return True
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+        return _is_static_str(node.left) and _is_static_str(node.right)
+    return False
+
+
+def _filled_values(node) -> list:
+    """The non-literal expressions spliced into a string expression."""
+    if isinstance(node, ast.JoinedStr):
+        return [v.value for v in node.values if isinstance(v, ast.FormattedValue)]
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+        return _filled_values(node.left) + _filled_values(node.right)
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Mod):
+        right = node.right.elts if isinstance(node.right, ast.Tuple) else [node.right]
+        return _filled_values(node.left) + list(right)
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "format":
+        return _filled_values(node.func.value) + list(node.args) + [kw.value for kw in node.keywords]
+    if isinstance(node, ast.Constant):
+        return []
+    return [node]
+
+
+def _is_config_value(node) -> bool:
+    """self.table, cls.LIMIT, MAX_ROWS, settings.TABLE_NAME, or a literal number."""
+    if isinstance(node, ast.Constant):
+        return True
+    if isinstance(node, ast.Name):
+        return bool(_CONSTANT_NAME.match(node.id))
+    if isinstance(node, ast.Attribute):
+        root = node
+        while isinstance(root, ast.Attribute):
+            root = root.value
+        return (isinstance(root, ast.Name) and root.id in ("self", "cls")) or bool(_CONSTANT_NAME.match(node.attr))
+    return False
+
+
+def _risk(values) -> str:
+    return "config" if values and all(_is_config_value(v) for v in values) else "input"
+
+
+def sql_build_kind(node, inline: bool = False):
+    """None, "static", "config" or "input" for an expression that may build SQL text.
+
+    Inline arguments to execute() are SQL by position, so an f-string there needs no keyword."""
+    is_sql = bool(_SQL_START.match(_sql_literal_text(node)))
+    if isinstance(node, ast.JoinedStr):
+        values = _filled_values(node)
+        if not values:
+            return "static" if is_sql else None
+        return _risk(values) if (is_sql or inline) else None
+    if not is_sql:
+        return None
+    if _is_static_str(node):
+        return "static"
+    if isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Add, ast.Mod)) or (
+            isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "format"):
+        return _risk(_filled_values(node))
+    return None
+
+
 class ASTSecurityScanner(ast.NodeVisitor):
     """Hybrid AST parser detecting Zero Trust Code violations in Python source."""
     def __init__(self, filename: str, rel_path: str):
         self.filename = filename
         self.rel_path = rel_path
         self.findings = []
+        # ZTC-01: per-scope SQL variables, name -> "dynamic" or "static". Flow-insensitive:
+        # the latest assignment seen in source order wins.
+        self._sql_scopes = [{}]
+
+    def _enter_scope(self, node):
+        self._sql_scopes.append({})
+        self.generic_visit(node)
+        self._sql_scopes.pop()
+
+    visit_FunctionDef = visit_AsyncFunctionDef = visit_Lambda = _enter_scope
+
+    def _record(self, name, value):
+        kind = self._sql_kind(value.id) if isinstance(value, ast.Name) else sql_build_kind(value)
+        if kind:
+            self._sql_scopes[-1][name] = kind
+        else:
+            self._sql_scopes[-1].pop(name, None)
+
+    def visit_Assign(self, node):
+        self.generic_visit(node)
+        for target in node.targets:
+            if isinstance(target, ast.Name):
+                self._record(target.id, node.value)
+
+    def visit_AnnAssign(self, node):
+        self.generic_visit(node)
+        if isinstance(node.target, ast.Name) and node.value is not None:
+            self._record(node.target.id, node.value)
+
+    def visit_AugAssign(self, node):
+        self.generic_visit(node)
+        # q = "SELECT ... WHERE 1=1"; q += f" AND name = '{name}'"
+        if isinstance(node.target, ast.Name) and isinstance(node.op, ast.Add) and self._sql_kind(node.target.id):
+            if not _is_static_str(node.value):
+                added = _risk(_filled_values(node.value))
+                if added == "input" or self._sql_kind(node.target.id) == "static":
+                    self._sql_scopes[-1][node.target.id] = added
+
+    def _sql_kind(self, name):
+        for scope in reversed(self._sql_scopes):
+            if name in scope:
+                return scope[name]
+        return None
 
     # TRISU-ZTC-04 (maintainer decision 2026-12-13): an empty handler is fail-open when it
     # catches everything (bare except, Exception, BaseException). A narrow, named exception
@@ -168,6 +298,21 @@ class ASTSecurityScanner(ast.NodeVisitor):
                     f"Unpinned Hub Model Revision ({func_name} without revision=<commit SHA>)"
                 ))
 
+        # TRISU-ZTC-01: SQL built from values and passed to execute(), inline or in a variable
+        if func_name in SQL_EXEC_METHODS and node.args and isinstance(node.func, (ast.Name, ast.Attribute)):
+            sql = node.args[0]
+            if isinstance(sql, ast.Name):
+                kind, where = self._sql_kind(sql.id), f"in variable {sql.id}"
+            else:
+                kind, where = sql_build_kind(sql, inline=True), "inline"
+            if kind == "input":
+                self.findings.append((self.rel_path, node.lineno, "CRITICAL", "TRISU-ZTC-01",
+                                      f"Unparameterized SQL built from variables ({func_name}, {where})"))
+            elif kind == "config":
+                self.findings.append((self.rel_path, node.lineno, "CRITICAL", "TRISU-ZTC-01",
+                                      f"SQL text filled in from code or config values ({func_name}, {where}); "
+                                      "use an allow-list of identifiers or waive with an owner and expiry"))
+
         # TRISU-ZTC-07: Unsafe Shell Execution (shell=True on any call: subprocess, sandbox and agent APIs alike)
         if any(kw.arg == "shell" and isinstance(kw.value, ast.Constant) and kw.value.value is True
                for kw in node.keywords):
@@ -246,6 +391,8 @@ AST_COVERED_PATTERNS = {
     "Insecure Object Deserialization (pickle)",
     "Remote Code Execution at Model Load (trust_remote_code enabled)",
     "Direct OS Command Invocation (os.system)",
+    "Unparameterized Raw SQL Interpolation",
+    "Raw SQL String Concatenation",
 }
 
 

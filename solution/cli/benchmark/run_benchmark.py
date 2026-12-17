@@ -55,6 +55,7 @@ PLACEHOLDERS = {
     "SSN": "123-" + "45-6789",
     "AADHAAR": "2345 " + "6789 0123",
     "CARD": "4111" + "111111111111",
+    "DB_PASSWORD": "Rover" + "2026xQ",
     "OPENAI_HOST": "openai" + ".com",
     "ANTHROPIC_HOST": "anthropic" + ".com",
 }

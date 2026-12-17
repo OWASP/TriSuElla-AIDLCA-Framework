@@ -1,0 +1,6 @@
+class Store:
+    def count(self, conn):
+        return conn.execute(
+            f"""
+            SELECT COUNT(*) FROM {self.table} WHERE kind = ?
+            """, ("a",))

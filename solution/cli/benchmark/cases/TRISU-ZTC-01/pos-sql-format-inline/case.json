@@ -1,0 +1,6 @@
+{
+  "rule": "TRISU-ZTC-01",
+  "command": "audit",
+  "expect": "flag",
+  "why": "SQL filled in with str.format."
+}

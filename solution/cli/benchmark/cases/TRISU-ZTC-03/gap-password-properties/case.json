@@ -1,0 +1,7 @@
+{
+  "rule": "TRISU-ZTC-03",
+  "command": "audit",
+  "expect": "flag",
+  "why": "Unquoted password in a Java properties file; properties files get the key and token checks only.",
+  "known_gap": true
+}

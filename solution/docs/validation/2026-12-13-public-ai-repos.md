@@ -62,3 +62,29 @@ Libraries published to PyPI often do not commit a lockfile on purpose. TRISU-OSS
 git clone --depth 1 https://github.com/<repo>.git r && git -C r checkout <commit>   # full clone if the commit is not the tip
 python3 solution/cli/trisu_validator.py audit --target r --sarif r.audit.sarif
 ```
+
+## Follow-up, 17 Dec 2026: three benchmark gaps closed (patch 0036)
+
+Patch 0036 adds three detections that the benchmark listed as known gaps: SQL built on an earlier line, `child_process` imported under another name, and passwords written into code. The same six repositories were cloned again at their tips (commits below) and scanned before and after the patch with `trisu audit`.
+
+| Repository | Commit |
+|---|---|
+| anthropics/claude-quickstarts | 9089c6a3c9ce |
+| crewAIInc/crewAI-examples | da94a91e691e |
+| huggingface/smolagents | cc3bff97d245 |
+| modelcontextprotocol/servers | 172e0d52ae4a |
+| openai/openai-agents-python | bbd141304805 |
+| simonw/llm | 57caccaf48cd |
+
+| Rule | Before | After | What changed |
+|---|---:|---:|---|
+| TRISU-ZTC-07 shell execution | 18 | 18 | No renamed `child_process` import in these repositories |
+| TRISU-ZTC-03 credentials | 1 | 1 | The password check found nothing after test values such as `"driver-secret"` were excluded |
+| TRISU-ZTC-01 SQL, blocking | 6 | 92 | All in openai-agents-python: 55 fill in a name from `self` or a constant, 37 from a parameter or local (29 of those 37 in `tests/`) |
+| TRISU-ZTC-01 `verify=False` | 6 | 6 | Unchanged |
+
+**What the SQL findings are.** Every new SQL finding fills a table, index or column name into SQL text, with the values themselves passed as `?` parameters. The old check already blocked this pattern when the SQL sat on one line; it missed the same code written as a multi-line f-string.
+
+**Severity (maintainer decision, 17 Dec 2026).** A first draft of patch 0036 reported SQL that fills in values only from `self`/`cls` attributes or ALL_CAPS constants as MEDIUM (advisory). The maintainer chose to keep it blocking: all 92 SQL findings are CRITICAL. Findings from `self` or a constant carry their own message, so triage can tell them apart.
+
+**Open:** the 92 blocking findings are names built in code, not request input, but a static check cannot tell the two apart. A repository like this one would route identifiers through an allow-list or record time-boxed waivers.

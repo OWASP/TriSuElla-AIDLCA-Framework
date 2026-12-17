@@ -1,0 +1,2 @@
+import psycopg
+conn = psycopg.connect(host="db", user="app", password="S3cure!pass2026")

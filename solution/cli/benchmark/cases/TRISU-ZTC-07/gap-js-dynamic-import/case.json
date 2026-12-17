@@ -1,0 +1,7 @@
+{
+  "rule": "TRISU-ZTC-07",
+  "command": "audit",
+  "expect": "flag",
+  "why": "Module loaded with a dynamic import; only require and static import are followed.",
+  "known_gap": true
+}

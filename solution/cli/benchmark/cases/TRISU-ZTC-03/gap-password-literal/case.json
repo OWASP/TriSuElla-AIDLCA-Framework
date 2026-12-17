@@ -1,7 +1,0 @@
-{
-  "rule": "TRISU-ZTC-03",
-  "command": "audit",
-  "expect": "flag",
-  "why": "Password literal; the patterns cover API keys and tokens, not passwords.",
-  "known_gap": true
-}

@@ -6,8 +6,8 @@ This is a project-written test set. It checks that each rule fires on the code i
 quiet on near-miss code. It also records the limits we know about. It does not measure how the
 scanner performs on real-world code; for that, see the public repository runs in this folder.
 
-- **Cases:** 139 across 27 rules (80 should flag, 59 should stay clean).
-- **Overall:** precision 0.97, recall 0.90.
+- **Cases:** 156 across 27 rules (91 should flag, 65 should stay clean).
+- **Overall:** precision 0.98, recall 0.91.
 - **Known gaps:** 10 documented misses or false alarms, counted in the scores.
 
 Precision is TP / (TP + FP). Recall is TP / (TP + FN). Scores are decimals from 0 to 1.
@@ -35,11 +35,11 @@ Precision is TP / (TP + FP). Recall is TP / (TP + FN). Scores are decimals from 
 | TRISU-SHADOW-03 | 2 | 2 | 2 | 0 | 0 | 2 | 1.00 | 1.00 |
 | TRISU-SHADOW-04 | 3 | 2 | 3 | 0 | 0 | 2 | 1.00 | 1.00 |
 | TRISU-SHADOW-06 | 2 | 2 | 2 | 0 | 0 | 2 | 1.00 | 1.00 |
-| TRISU-ZTC-01 | 4 | 2 | 3 | 1 | 0 | 2 | 1.00 | 0.75 |
-| TRISU-ZTC-03 | 6 | 3 | 5 | 1 | 0 | 3 | 1.00 | 0.83 |
+| TRISU-ZTC-01 | 8 | 4 | 7 | 1 | 0 | 4 | 1.00 | 0.88 |
+| TRISU-ZTC-03 | 10 | 6 | 9 | 1 | 0 | 6 | 1.00 | 0.90 |
 | TRISU-ZTC-04 | 4 | 2 | 3 | 1 | 0 | 2 | 1.00 | 0.75 |
 | TRISU-ZTC-05 | 5 | 3 | 5 | 0 | 0 | 3 | 1.00 | 1.00 |
-| TRISU-ZTC-07 | 4 | 2 | 3 | 1 | 0 | 2 | 1.00 | 0.75 |
+| TRISU-ZTC-07 | 7 | 3 | 6 | 1 | 0 | 3 | 1.00 | 0.86 |
 | TRISU-ZTC-08 | 3 | 2 | 2 | 1 | 0 | 2 | 1.00 | 0.67 |
 
 ## Known gaps
@@ -51,10 +51,10 @@ Each line is a case the scanner gets wrong today, kept so the gap stays visible.
 - **TRISU-SEC-02/gap-generic-name** (missed): User text held in a variable with a generic name such as text.
 - **TRISU-SEC-06/gap-across-functions** (missed): Model output reaches the sink through a helper function; the check works inside one function.
 - **TRISU-SHADOW-01/gap-local-module-prefix** (false alarm): Local module whose name starts with an SDK name is reported as that SDK.
-- **TRISU-ZTC-01/gap-sql-built-earlier** (missed): SQL built in a variable on an earlier line; the check only reads the execute line.
-- **TRISU-ZTC-03/gap-password-literal** (missed): Password literal; the patterns cover API keys and tokens, not passwords.
+- **TRISU-ZTC-01/gap-sql-from-helper** (missed): SQL built in another function and returned; the check follows variables inside one function only.
+- **TRISU-ZTC-03/gap-password-properties** (missed): Unquoted password in a Java properties file; properties files get the key and token checks only.
 - **TRISU-ZTC-04/gap-broad-return-allow** (missed): Broad except that returns allow; only empty bodies are reported.
-- **TRISU-ZTC-07/gap-js-aliased-exec** (missed): child_process imported under another name, the common Node style; the regex needs the literal module name.
+- **TRISU-ZTC-07/gap-js-dynamic-import** (missed): Module loaded with a dynamic import; only require and static import are followed.
 - **TRISU-ZTC-08/gap-getattr-dispatch** (missed): Model picks any attribute by name; only one function name is matched.
 
 ## How to add a case

@@ -79,16 +79,25 @@ From the threat model (`framework/architecture/threat-model.md`):
   provenance to each GitHub release.
 - `SECURITY.md` disclosure policy and `CODEOWNERS`.
 - CI check that blocks unsupported capability claims in the docs (ADR-0006).
-- Labelled scanner benchmark: 139 cases across the 27 enforced rules, with
+- Labelled scanner benchmark: 156 cases across the 27 enforced rules, with
   precision and recall per rule in `solution/docs/validation/benchmark.md`.
   CI fails when a result changes. The cases are written by the project, so
   the scores show regressions and known limits, not real-world accuracy.
+- Three detections the benchmark listed as gaps: SQL built on an earlier
+  line and then executed (Python), `child_process` imported under another
+  name (JavaScript and TypeScript), and passwords written into code, config
+  or `.env` files (TRISU-ZTC-01, ZTC-07, ZTC-03).
 - Architecture decision records ADR-0001 to ADR-0023, a threat model and a
   security architecture.
 
 ### Changed
 
 - TRISU-ZTC-04 now reports only catch-all empty exception handlers.
+- TRISU-ZTC-01 now also blocks SQL written across several lines, including
+  SQL that fills in only a table name from `self` or a constant. In one of
+  six public repositories tested this added 86 blocking findings (55 of them
+  table names from `self` or a constant), so a repository that builds table
+  names in code should expect to add an allow-list or time-boxed waivers.
 - Precision fixes from validation against public repositories; SARIF paths
   are relative to the scan target.
 - Status labels in the docs now say what is built and what is planned, and
@@ -107,9 +116,13 @@ From the threat model (`framework/architecture/threat-model.md`):
   complete security review.
 - Signed tags and template integrity checks (ADR-0020) are designed but not
   built.
-- The benchmark records 10 known gaps, for example SQL built on an earlier
-  line, `child_process` imported under another name, and SSN-shaped part
-  numbers. See `solution/docs/validation/benchmark.md`.
+- The benchmark records 10 known gaps, for example SQL built in another
+  function, `child_process` loaded with a dynamic `import()`, passwords in
+  Java properties files, and SSN-shaped part numbers. See
+  `solution/docs/validation/benchmark.md`.
+- The password check is narrow on purpose, because TRISU-ZTC-03 cannot be
+  waived: it skips values without a digit or symbol and values that contain
+  words such as "password", "secret" or "test".
 
 ### How to check a download
 

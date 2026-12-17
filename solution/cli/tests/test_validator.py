@@ -1302,6 +1302,75 @@ class ClaimsCheckTests(unittest.TestCase):
         self.assertEqual(out.returncode, 0, out.stdout[-2000:])
 
 
+class GapFixTests(unittest.TestCase):
+    """Patch 0036: the three benchmark gaps closed (B-15 follow-up). Literals are split so the
+    repo's own gate does not read this file as holding a password or a shell call."""
+
+    def _ztc(self, name, text):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / name
+            path.write_text(text, encoding="utf-8")
+            return [f[3] for f in tv.scan_file_for_ztc(path, Path(tmp))]
+
+    def test_renamed_child_process_exec_is_flagged(self):
+        mod = "child" + "_process"
+        for src in (f"const cp = require('{mod}');\ncp.exec('ls ' + d);\n",
+                    f"import * as p from 'node:{mod}';\np.execSync(cmd);\n",
+                    f"const {{ exec: run }} = require('{mod}');\nrun('ls ' + d);\n",
+                    f"require('{mod}').exec(cmd);\n"):
+            with self.subTest(src=src):
+                self.assertIn("TRISU-ZTC-07", self._ztc("a.js", src))
+
+    def test_renamed_child_process_execfile_is_clean(self):
+        mod = "child" + "_process"
+        src = f"const cp = require('{mod}');\ncp.execFile('ls', [d]);\n"
+        self.assertNotIn("TRISU-ZTC-07", self._ztc("a.js", src))
+
+    def test_sql_built_earlier_is_flagged(self):
+        q = "SELECT * FROM t WHERE n = "
+        for body in (f"    q = f\"{q}'{{name}}'\"\n    cur.execute(q)\n",
+                     f"    q = \"{q}1\"\n    q += f\" OR n = '{{name}}'\"\n    cur.execute(q)\n",
+                     f"    cur.execute(\"{q}'{{}}'\".format(name))\n"):
+            with self.subTest(body=body):
+                self.assertIn("TRISU-ZTC-01", self._ztc("db.py", "def f(cur, name):\n" + body))
+
+    def test_sql_from_self_or_argument_blocks(self):
+        def sev(body):
+            with tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "db.py"
+                path.write_text(body, encoding="utf-8")
+                return {f[2] for f in tv.scan_file_for_ztc(path, Path(tmp)) if f[3] == "TRISU-ZTC-01"}
+        from_self = "class S:\n    def f(self, c):\n        c.execute(f\"SELECT 1 FROM {self.table} WHERE a = ?\", (1,))\n"
+        from_arg = "def f(c, table):\n    c.execute(f\"SELECT 1 FROM {table} WHERE a = ?\", (1,))\n"
+        # Maintainer decision 2026-12-17: a table name from self or a constant blocks too.
+        self.assertEqual(sev(from_self), {"CRITICAL"})
+        self.assertEqual(sev(from_arg), {"CRITICAL"})
+
+    def test_sql_variable_with_parameters_is_clean(self):
+        src = "def f(cur, name):\n    q = \"SELECT * FROM t WHERE n = %s\"\n    cur.execute(q, (name,))\n"
+        self.assertNotIn("TRISU-ZTC-01", self._ztc("db.py", src))
+
+    def test_password_literal_is_flagged_and_redacted(self):
+        value = "Tr0ub4dor" + "-2026x"
+        src = "DB_PASS" + f"WORD = \"{value}\"\n"
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "cfg.py"
+            path.write_text(src, encoding="utf-8")
+            found = [f for f in tv.scan_file_for_ztc(path, Path(tmp)) if f[3] == "TRISU-ZTC-03"]
+        self.assertEqual(len(found), 1)
+        self.assertNotIn(value, found[0][4])
+
+    def test_password_references_and_labels_are_clean(self):
+        name = "pass" + "word"
+        for line in (f"{name} = os.environ['DB']", f"{name}: \"${{DB_PASS}}\"", f"{name} = \"DB_{name.upper()}\"",
+                     f"autocomplete_{name} = \"new-{name}\"", f"{name} = \"change" + "me123\""):
+            with self.subTest(line=line):
+                self.assertIsNone(tv.password_literal(line))
+
+    def test_password_is_not_waivable(self):
+        self.assertIn("TRISU-ZTC-03", tv.NON_WAIVABLE_RULES)
+
+
 class BenchmarkTests(unittest.TestCase):
     """The labelled benchmark (B-15): per-rule precision and recall on a project-written corpus."""
     BENCH = HERE.parent / "benchmark"
@@ -1321,6 +1390,11 @@ class BenchmarkTests(unittest.TestCase):
     def test_case_files_are_not_scanned_by_the_repo_gate(self):
         stray = [str(p) for p in (self.BENCH / "cases").rglob("files/**/*") if p.is_file() and p.suffix != ".bench"]
         self.assertEqual(stray, [])
+        # Names such as .env.bench still match the scanner's .env* rule, so the repo gate reads them:
+        # such a file must hold placeholders, never a value the gate flags.
+        read_by_gate = [p for p in (self.BENCH / "cases").rglob("files/**/*") if p.is_file() and tv.is_scannable(p.name)]
+        flagged = [(str(p), f[3]) for p in read_by_gate for f in tv.scan_file_for_ztc(p, self.BENCH)]
+        self.assertEqual(flagged, [])
 
     def test_wrong_label_is_scored_as_an_error(self):
         root = self.rb.find_framework_root(self.rb.REPO_ROOT)

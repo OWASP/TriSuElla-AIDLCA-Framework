@@ -104,6 +104,48 @@ def is_placeholder(matched: str) -> bool:
     return bool(_PLACEHOLDER_RUN.search(matched))
 
 
+# TRISU-ZTC-03: a password written into code or config. ZTC-03 cannot be waived, so this check
+# is deliberately narrow: the name must end in password/passwd/pwd/passphrase, the value must be
+# quoted (unquoted only in .env files), 8+ characters with no spaces, mix letters with digits or
+# symbols, and must not look like a reference, an environment-variable name or a placeholder.
+_PASSWORD_NAME = r"(?P<name>[A-Za-z0-9_\-]*(?:password|passwd|pwd|passphrase))"
+_PASSWORD_QUOTED = re.compile(r"""(?<![\w\-])["']?""" + _PASSWORD_NAME
+                              + r"""["']?\s*(?::=|[:=])\s*(?P<q>["'])(?P<val>[^"'\s]{8,})(?P=q)""", re.IGNORECASE)
+_PASSWORD_DOTENV = re.compile(r"""^\s*(?:export\s+)?""" + _PASSWORD_NAME
+                              + r"""\s*=\s*(?P<val>[^\s'"#]{8,})\s*(?:#.*)?$""", re.IGNORECASE)
+_PASSWORD_PLACEHOLDER_WORDS = ("password", "passwd", "changeme", "change_me", "change-me", "example", "placeholder",
+                               "your_", "your-", "yourpass", "dummy", "redacted", "sample", "notreal", "not_real",
+                               "fake", "xxxx", "****", "todo", "secret", "test", "demo")
+_ENV_NAME = re.compile(r"^[A-Z][A-Z0-9_]*$")
+
+
+def _looks_like_password_value(val: str) -> bool:
+    low = val.lower()
+    if is_placeholder(val) or _ENV_NAME.match(val):
+        return False
+    if val.startswith(("$", "%", "{", "<", "/", "./", "~", "#{")) or "://" in val:
+        return False
+    if any(ref in val for ref in ("${", "{{", "%(")) or any(w in low for w in _PASSWORD_PLACEHOLDER_WORDS):
+        return False
+    has_letter = any(c.isalpha() for c in val)
+    has_other = any(c.isdigit() or not c.isalnum() for c in val)
+    return has_letter and has_other
+
+
+def password_literal(line: str, dotenv: bool = False):
+    """The matched text of a hardcoded password on `line`, or None."""
+    for pattern in ((_PASSWORD_QUOTED, _PASSWORD_DOTENV) if dotenv else (_PASSWORD_QUOTED,)):
+        m = pattern.search(line)
+        if m and _looks_like_password_value(m.group("val")):
+            return m.group(0)
+    return None
+
+
+def is_dotenv(fname: str) -> bool:
+    low = fname.lower()
+    return low.startswith(".env") or low.endswith(".env")
+
+
 def redacted(desc: str, matched: str) -> str:
     """Finding text for a sensitive match: never includes the value itself."""
     digest = hashlib.sha256(matched.encode("utf-8", "ignore")).hexdigest()[:8]

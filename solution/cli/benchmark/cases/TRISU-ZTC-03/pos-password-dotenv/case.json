@@ -1,0 +1,6 @@
+{
+  "rule": "TRISU-ZTC-03",
+  "command": "audit",
+  "expect": "flag",
+  "why": "Committed env file holding a password."
+}

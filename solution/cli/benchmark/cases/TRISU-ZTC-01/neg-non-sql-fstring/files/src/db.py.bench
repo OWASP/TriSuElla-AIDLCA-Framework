@@ -1,0 +1,3 @@
+def run(cur, name):
+    label = f"report for {name}"
+    cur.execute(label)

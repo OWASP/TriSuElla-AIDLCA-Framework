@@ -1,0 +1,5 @@
+def build(name):
+    return f"SELECT * FROM users WHERE name = '{name}'"
+
+def find(cur, name):
+    cur.execute(build(name))
