@@ -1,0 +1,6 @@
+{
+  "rule": "TRISU-SHADOW-02",
+  "command": "audit",
+  "expect": "flag",
+  "why": "OpenAI is not on the default supplier list."
+}

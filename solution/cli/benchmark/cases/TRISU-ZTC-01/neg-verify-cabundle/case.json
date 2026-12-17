@@ -1,0 +1,6 @@
+{
+  "rule": "TRISU-ZTC-01",
+  "command": "audit",
+  "expect": "clean",
+  "why": "TLS checked against a private CA bundle."
+}

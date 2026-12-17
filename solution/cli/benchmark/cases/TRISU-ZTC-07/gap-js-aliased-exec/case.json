@@ -1,0 +1,7 @@
+{
+  "rule": "TRISU-ZTC-07",
+  "command": "audit",
+  "expect": "flag",
+  "why": "child_process imported under another name, the common Node style; the regex needs the literal module name.",
+  "known_gap": true
+}

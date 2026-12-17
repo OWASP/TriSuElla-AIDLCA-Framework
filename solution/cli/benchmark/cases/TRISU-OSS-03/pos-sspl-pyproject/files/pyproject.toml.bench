@@ -1,0 +1,4 @@
+[project]
+name = "x"
+version = "1.0"
+license = "SSPL-1.0"

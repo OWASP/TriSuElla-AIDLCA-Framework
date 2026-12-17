@@ -1,0 +1,6 @@
+{
+  "rule": "TRISU-ZTC-01",
+  "command": "audit",
+  "expect": "flag",
+  "why": "TLS certificate checking turned off."
+}

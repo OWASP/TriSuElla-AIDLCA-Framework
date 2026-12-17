@@ -1,0 +1,6 @@
+{
+  "rule": "TRISU-SHADOW-06",
+  "command": "audit",
+  "expect": "flag",
+  "why": "Vector database not in the AI-BoM."
+}

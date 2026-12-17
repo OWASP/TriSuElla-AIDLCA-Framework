@@ -1,0 +1,5 @@
+TODAY = '2026-12-14'
+def ask(client, user_input, tools_text):
+    return client.chat.completions.create(model='m', max_tokens=10, messages=[
+        {'role': 'system', 'content': f'Date {TODAY}. Tools: {tools_text}'},
+        {'role': 'user', 'content': user_input}])

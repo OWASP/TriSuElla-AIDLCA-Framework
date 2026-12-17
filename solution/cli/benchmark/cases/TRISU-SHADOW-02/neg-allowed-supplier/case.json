@@ -1,0 +1,6 @@
+{
+  "rule": "TRISU-SHADOW-02",
+  "command": "audit",
+  "expect": "clean",
+  "why": "Supplier on the default list."
+}

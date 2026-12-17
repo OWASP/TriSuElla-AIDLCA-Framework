@@ -1,0 +1,6 @@
+{
+  "rule": "TRISU-SHADOW-03",
+  "command": "audit",
+  "expect": "clean",
+  "why": "Calls the enterprise gateway."
+}

@@ -78,6 +78,11 @@ From the threat model (`framework/architecture/threat-model.md`):
   PyPI through trusted publishing, and attaches `SHA256SUMS` and build
   provenance to each GitHub release.
 - `SECURITY.md` disclosure policy and `CODEOWNERS`.
+- CI check that blocks unsupported capability claims in the docs (ADR-0006).
+- Labelled scanner benchmark: 139 cases across the 27 enforced rules, with
+  precision and recall per rule in `solution/docs/validation/benchmark.md`.
+  CI fails when a result changes. The cases are written by the project, so
+  the scores show regressions and known limits, not real-world accuracy.
 - Architecture decision records ADR-0001 to ADR-0023, a threat model and a
   security architecture.
 
@@ -102,6 +107,9 @@ From the threat model (`framework/architecture/threat-model.md`):
   complete security review.
 - Signed tags and template integrity checks (ADR-0020) are designed but not
   built.
+- The benchmark records 10 known gaps, for example SQL built on an earlier
+  line, `child_process` imported under another name, and SSN-shaped part
+  numbers. See `solution/docs/validation/benchmark.md`.
 
 ### How to check a download
 

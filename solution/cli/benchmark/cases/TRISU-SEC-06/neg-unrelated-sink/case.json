@@ -1,0 +1,6 @@
+{
+  "rule": "TRISU-SEC-06",
+  "command": "audit",
+  "expect": "clean",
+  "why": "Sink does not receive model output."
+}

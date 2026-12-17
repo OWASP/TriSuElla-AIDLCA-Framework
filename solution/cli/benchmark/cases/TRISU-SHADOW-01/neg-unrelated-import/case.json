@@ -1,0 +1,6 @@
+{
+  "rule": "TRISU-SHADOW-01",
+  "command": "audit",
+  "expect": "clean",
+  "why": "Not an AI SDK."
+}

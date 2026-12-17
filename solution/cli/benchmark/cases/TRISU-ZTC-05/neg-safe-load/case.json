@@ -1,0 +1,6 @@
+{
+  "rule": "TRISU-ZTC-05",
+  "command": "audit",
+  "expect": "clean",
+  "why": "yaml.safe_load."
+}

@@ -1,0 +1,6 @@
+{
+  "rule": "TRISU-ZTC-01",
+  "command": "audit",
+  "expect": "flag",
+  "why": "User text interpolated into SQL with an f-string."
+}

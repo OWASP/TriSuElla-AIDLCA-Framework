@@ -1,0 +1,6 @@
+{
+  "rule": "TRISU-ZTC-08",
+  "command": "audit",
+  "expect": "flag",
+  "why": "Same call through an object."
+}

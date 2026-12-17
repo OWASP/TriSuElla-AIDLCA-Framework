@@ -1,0 +1,6 @@
+{
+  "rule": "TRISU-MCP-05",
+  "command": "audit",
+  "expect": "flag",
+  "why": "Agent loop with no bound."
+}

@@ -1,0 +1,2 @@
+def ask(client, question):
+    return client.messages.create(model='m', max_tokens=10, system='Answer briefly.', messages=[{'role': 'user', 'content': question}])

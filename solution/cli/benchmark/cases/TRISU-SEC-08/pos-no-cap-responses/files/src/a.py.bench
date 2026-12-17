@@ -1,0 +1,2 @@
+def ask(client, q):
+    return client.responses.create(model='m', input=q)

@@ -1,0 +1,6 @@
+{
+  "rule": "TRISU-SEC-18",
+  "command": "audit",
+  "expect": "flag",
+  "why": "Enabled on a server command line."
+}

@@ -1,0 +1,6 @@
+{
+  "rule": "TRISU-ZTC-03",
+  "command": "audit",
+  "expect": "flag",
+  "why": "AWS access key ID in code."
+}

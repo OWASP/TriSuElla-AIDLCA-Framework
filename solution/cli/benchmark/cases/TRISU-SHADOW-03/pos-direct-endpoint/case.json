@@ -1,0 +1,6 @@
+{
+  "rule": "TRISU-SHADOW-03",
+  "command": "audit",
+  "expect": "flag",
+  "why": "Direct call to a public AI endpoint."
+}

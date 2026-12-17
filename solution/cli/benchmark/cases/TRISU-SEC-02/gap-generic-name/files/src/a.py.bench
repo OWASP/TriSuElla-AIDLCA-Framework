@@ -1,0 +1,3 @@
+def ask(client, text):
+    return client.chat.completions.create(model='m', max_tokens=10, messages=[
+        {'role': 'system', 'content': f'Summarize this: {text}'}])

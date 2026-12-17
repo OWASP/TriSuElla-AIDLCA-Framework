@@ -1,0 +1,6 @@
+{
+  "rule": "TRISU-ZTC-04",
+  "command": "audit",
+  "expect": "flag",
+  "why": "Bare except that swallows every error."
+}

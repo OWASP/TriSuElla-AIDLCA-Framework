@@ -1,0 +1,6 @@
+{
+  "rule": "TRISU-SEC-06",
+  "command": "audit",
+  "expect": "flag",
+  "why": "Model output run as a shell command."
+}

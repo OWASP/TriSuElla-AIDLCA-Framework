@@ -1,0 +1,7 @@
+{
+  "rule": "TRISU-DLIT-02",
+  "command": "audit",
+  "expect": "clean",
+  "why": "Part number with the same shape as an SSN; the regex cannot tell them apart.",
+  "known_gap": true
+}

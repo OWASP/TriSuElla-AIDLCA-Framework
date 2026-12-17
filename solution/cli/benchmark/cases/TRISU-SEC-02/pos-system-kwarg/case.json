@@ -1,0 +1,6 @@
+{
+  "rule": "TRISU-SEC-02",
+  "command": "audit",
+  "expect": "flag",
+  "why": "User text in the system argument."
+}

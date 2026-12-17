@@ -1,0 +1,7 @@
+{
+  "rule": "TRISU-SEC-02",
+  "command": "audit",
+  "expect": "flag",
+  "why": "User text held in a variable with a generic name such as text.",
+  "known_gap": true
+}

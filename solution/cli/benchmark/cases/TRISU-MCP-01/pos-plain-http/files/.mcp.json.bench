@@ -1,0 +1,7 @@
+{
+  "mcpServers": {
+    "r": {
+      "url": "http://tools.example.org/mcp"
+    }
+  }
+}

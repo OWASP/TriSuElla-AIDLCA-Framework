@@ -1,0 +1,6 @@
+{
+  "rule": "TRISU-ZTC-03",
+  "command": "audit",
+  "expect": "flag",
+  "why": "Long literal assigned to api_key."
+}

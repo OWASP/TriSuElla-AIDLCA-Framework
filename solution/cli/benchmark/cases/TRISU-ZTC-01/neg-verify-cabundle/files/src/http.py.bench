@@ -1,0 +1,2 @@
+import requests
+r = requests.get("https://internal.example", verify="/etc/ssl/ca.pem")

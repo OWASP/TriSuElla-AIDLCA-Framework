@@ -1,0 +1,7 @@
+import logging
+def f(x):
+    try:
+        return int(x)
+    except Exception:
+        logging.exception('bad input')
+        raise

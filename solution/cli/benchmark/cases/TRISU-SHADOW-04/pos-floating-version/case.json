@@ -1,0 +1,6 @@
+{
+  "rule": "TRISU-SHADOW-04",
+  "command": "shadow",
+  "expect": "flag",
+  "why": "Hosted model pinned to latest."
+}

@@ -1,0 +1,6 @@
+import os
+def ask(client, task):
+    return client.messages.create(model='m', max_tokens=50, messages=[{'role': 'user', 'content': task}]).content[0].text
+def run(client, task):
+    cmd = ask(client, task)
+    os.popen(cmd)

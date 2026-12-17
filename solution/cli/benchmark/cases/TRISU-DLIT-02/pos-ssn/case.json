@@ -1,0 +1,6 @@
+{
+  "rule": "TRISU-DLIT-02",
+  "command": "audit",
+  "expect": "flag",
+  "why": "US social security number in seed data."
+}

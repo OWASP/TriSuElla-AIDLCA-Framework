@@ -1,0 +1,7 @@
+{
+  "rule": "TRISU-ZTC-01",
+  "command": "audit",
+  "expect": "flag",
+  "why": "SQL built in a variable on an earlier line; the check only reads the execute line.",
+  "known_gap": true
+}

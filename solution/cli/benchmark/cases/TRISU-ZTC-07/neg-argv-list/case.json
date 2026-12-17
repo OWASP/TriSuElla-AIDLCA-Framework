@@ -1,0 +1,6 @@
+{
+  "rule": "TRISU-ZTC-07",
+  "command": "audit",
+  "expect": "clean",
+  "why": "Argument list, no shell."
+}

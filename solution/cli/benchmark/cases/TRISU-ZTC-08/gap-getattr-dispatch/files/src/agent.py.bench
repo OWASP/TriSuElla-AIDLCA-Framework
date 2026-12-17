@@ -1,0 +1,2 @@
+def step(tools, name, args):
+    return getattr(tools, name)(**args)

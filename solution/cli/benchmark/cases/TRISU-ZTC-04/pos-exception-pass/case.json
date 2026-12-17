@@ -1,0 +1,6 @@
+{
+  "rule": "TRISU-ZTC-04",
+  "command": "audit",
+  "expect": "flag",
+  "why": "Broad except with an empty body."
+}

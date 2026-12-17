@@ -1300,3 +1300,32 @@ class ClaimsCheckTests(unittest.TestCase):
         out = subprocess.run([sys.executable, str(self.ROOT / ".github" / "scripts" / "check_claims.py")],
                              capture_output=True, text=True)
         self.assertEqual(out.returncode, 0, out.stdout[-2000:])
+
+
+class BenchmarkTests(unittest.TestCase):
+    """The labelled benchmark (B-15): per-rule precision and recall on a project-written corpus."""
+    BENCH = HERE.parent / "benchmark"
+
+    @classmethod
+    def setUpClass(cls):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("run_benchmark", cls.BENCH / "run_benchmark.py")
+        cls.rb = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.rb)
+
+    def test_benchmark_matches_labels_and_report_is_current(self):
+        out = subprocess.run([sys.executable, str(self.BENCH / "run_benchmark.py"), "--check"],
+                             capture_output=True, text=True)
+        self.assertEqual(out.returncode, 0, out.stdout[-3000:])
+
+    def test_case_files_are_not_scanned_by_the_repo_gate(self):
+        stray = [str(p) for p in (self.BENCH / "cases").rglob("files/**/*") if p.is_file() and p.suffix != ".bench"]
+        self.assertEqual(stray, [])
+
+    def test_wrong_label_is_scored_as_an_error(self):
+        root = self.rb.find_framework_root(self.rb.REPO_ROOT)
+        case = {"id": "t/x", "rule": "TRISU-ZTC-07", "command": "audit", "expect": "clean", "why": "test",
+                "files": {"src/a.py": "import os\n" + "os." + "system('ls')\n"}}
+        rows, outcomes = self.rb.score([case], root)
+        self.assertEqual(outcomes[0]["result"], "FP")
+        self.assertEqual(rows["TRISU-ZTC-07"]["FP"], 1)

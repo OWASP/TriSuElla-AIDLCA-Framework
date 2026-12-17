@@ -1,0 +1,6 @@
+{
+  "rule": "TRISU-SEC-04",
+  "command": "audit",
+  "expect": "flag",
+  "why": "Unsandboxed Python REPL tool."
+}

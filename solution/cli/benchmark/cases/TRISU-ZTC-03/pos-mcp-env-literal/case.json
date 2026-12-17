@@ -1,0 +1,6 @@
+{
+  "rule": "TRISU-ZTC-03",
+  "command": "shadow",
+  "expect": "flag",
+  "why": "Literal token in an MCP server's env block."
+}

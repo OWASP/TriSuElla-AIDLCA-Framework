@@ -1,0 +1,3 @@
+import subprocess
+def go(name):
+    subprocess.run(['ls', name], check=True)

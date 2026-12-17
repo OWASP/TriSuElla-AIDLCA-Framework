@@ -1,0 +1,1290 @@
+{
+  "note": "Project-written corpus: measures regressions and documented limits, not real-world accuracy.",
+  "summary": {
+    "TP": 72,
+    "FN": 8,
+    "FP": 2,
+    "TN": 57,
+    "flag_cases": 80,
+    "clean_cases": 59,
+    "known_gaps": 10,
+    "precision": 0.97,
+    "recall": 0.9,
+    "cases": 139,
+    "rules": 27
+  },
+  "rules": {
+    "TRISU-DLIT-02": {
+      "TP": 4,
+      "FN": 0,
+      "FP": 1,
+      "TN": 2,
+      "flag_cases": 4,
+      "clean_cases": 3,
+      "known_gaps": 1,
+      "precision": 0.8,
+      "recall": 1.0
+    },
+    "TRISU-DLIT-03": {
+      "TP": 2,
+      "FN": 0,
+      "FP": 0,
+      "TN": 2,
+      "flag_cases": 2,
+      "clean_cases": 2,
+      "known_gaps": 0,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "TRISU-MCP-01": {
+      "TP": 2,
+      "FN": 0,
+      "FP": 0,
+      "TN": 2,
+      "flag_cases": 2,
+      "clean_cases": 2,
+      "known_gaps": 0,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "TRISU-MCP-02": {
+      "TP": 2,
+      "FN": 0,
+      "FP": 0,
+      "TN": 2,
+      "flag_cases": 2,
+      "clean_cases": 2,
+      "known_gaps": 0,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "TRISU-MCP-03": {
+      "TP": 2,
+      "FN": 0,
+      "FP": 0,
+      "TN": 2,
+      "flag_cases": 2,
+      "clean_cases": 2,
+      "known_gaps": 0,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "TRISU-MCP-05": {
+      "TP": 2,
+      "FN": 0,
+      "FP": 0,
+      "TN": 2,
+      "flag_cases": 2,
+      "clean_cases": 2,
+      "known_gaps": 0,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "TRISU-OSS-01": {
+      "TP": 4,
+      "FN": 0,
+      "FP": 0,
+      "TN": 3,
+      "flag_cases": 4,
+      "clean_cases": 3,
+      "known_gaps": 0,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "TRISU-OSS-03": {
+      "TP": 2,
+      "FN": 0,
+      "FP": 0,
+      "TN": 2,
+      "flag_cases": 2,
+      "clean_cases": 2,
+      "known_gaps": 0,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "TRISU-OSS-04": {
+      "TP": 2,
+      "FN": 1,
+      "FP": 0,
+      "TN": 2,
+      "flag_cases": 3,
+      "clean_cases": 2,
+      "known_gaps": 1,
+      "precision": 1.0,
+      "recall": 0.67
+    },
+    "TRISU-OSS-05": {
+      "TP": 3,
+      "FN": 0,
+      "FP": 0,
+      "TN": 2,
+      "flag_cases": 3,
+      "clean_cases": 2,
+      "known_gaps": 0,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "TRISU-SEC-02": {
+      "TP": 2,
+      "FN": 1,
+      "FP": 0,
+      "TN": 2,
+      "flag_cases": 3,
+      "clean_cases": 2,
+      "known_gaps": 1,
+      "precision": 1.0,
+      "recall": 0.67
+    },
+    "TRISU-SEC-03": {
+      "TP": 2,
+      "FN": 0,
+      "FP": 0,
+      "TN": 2,
+      "flag_cases": 2,
+      "clean_cases": 2,
+      "known_gaps": 0,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "TRISU-SEC-04": {
+      "TP": 3,
+      "FN": 0,
+      "FP": 0,
+      "TN": 2,
+      "flag_cases": 3,
+      "clean_cases": 2,
+      "known_gaps": 0,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "TRISU-SEC-06": {
+      "TP": 2,
+      "FN": 1,
+      "FP": 0,
+      "TN": 2,
+      "flag_cases": 3,
+      "clean_cases": 2,
+      "known_gaps": 1,
+      "precision": 1.0,
+      "recall": 0.67
+    },
+    "TRISU-SEC-08": {
+      "TP": 2,
+      "FN": 0,
+      "FP": 0,
+      "TN": 2,
+      "flag_cases": 2,
+      "clean_cases": 2,
+      "known_gaps": 0,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "TRISU-SEC-18": {
+      "TP": 4,
+      "FN": 0,
+      "FP": 0,
+      "TN": 2,
+      "flag_cases": 4,
+      "clean_cases": 2,
+      "known_gaps": 0,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "TRISU-SHADOW-01": {
+      "TP": 2,
+      "FN": 0,
+      "FP": 1,
+      "TN": 2,
+      "flag_cases": 2,
+      "clean_cases": 3,
+      "known_gaps": 1,
+      "precision": 0.67,
+      "recall": 1.0
+    },
+    "TRISU-SHADOW-02": {
+      "TP": 2,
+      "FN": 0,
+      "FP": 0,
+      "TN": 2,
+      "flag_cases": 2,
+      "clean_cases": 2,
+      "known_gaps": 0,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "TRISU-SHADOW-03": {
+      "TP": 2,
+      "FN": 0,
+      "FP": 0,
+      "TN": 2,
+      "flag_cases": 2,
+      "clean_cases": 2,
+      "known_gaps": 0,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "TRISU-SHADOW-04": {
+      "TP": 3,
+      "FN": 0,
+      "FP": 0,
+      "TN": 2,
+      "flag_cases": 3,
+      "clean_cases": 2,
+      "known_gaps": 0,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "TRISU-SHADOW-06": {
+      "TP": 2,
+      "FN": 0,
+      "FP": 0,
+      "TN": 2,
+      "flag_cases": 2,
+      "clean_cases": 2,
+      "known_gaps": 0,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "TRISU-ZTC-01": {
+      "TP": 3,
+      "FN": 1,
+      "FP": 0,
+      "TN": 2,
+      "flag_cases": 4,
+      "clean_cases": 2,
+      "known_gaps": 1,
+      "precision": 1.0,
+      "recall": 0.75
+    },
+    "TRISU-ZTC-03": {
+      "TP": 5,
+      "FN": 1,
+      "FP": 0,
+      "TN": 3,
+      "flag_cases": 6,
+      "clean_cases": 3,
+      "known_gaps": 1,
+      "precision": 1.0,
+      "recall": 0.83
+    },
+    "TRISU-ZTC-04": {
+      "TP": 3,
+      "FN": 1,
+      "FP": 0,
+      "TN": 2,
+      "flag_cases": 4,
+      "clean_cases": 2,
+      "known_gaps": 1,
+      "precision": 1.0,
+      "recall": 0.75
+    },
+    "TRISU-ZTC-05": {
+      "TP": 5,
+      "FN": 0,
+      "FP": 0,
+      "TN": 3,
+      "flag_cases": 5,
+      "clean_cases": 3,
+      "known_gaps": 0,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "TRISU-ZTC-07": {
+      "TP": 3,
+      "FN": 1,
+      "FP": 0,
+      "TN": 2,
+      "flag_cases": 4,
+      "clean_cases": 2,
+      "known_gaps": 1,
+      "precision": 1.0,
+      "recall": 0.75
+    },
+    "TRISU-ZTC-08": {
+      "TP": 2,
+      "FN": 1,
+      "FP": 0,
+      "TN": 2,
+      "flag_cases": 3,
+      "clean_cases": 2,
+      "known_gaps": 1,
+      "precision": 1.0,
+      "recall": 0.67
+    }
+  },
+  "cases": [
+    {
+      "id": "TRISU-DLIT-02/gap-part-number",
+      "expect": "clean",
+      "result": "FP",
+      "known_gap": true,
+      "why": "Part number with the same shape as an SSN; the regex cannot tell them apart."
+    },
+    {
+      "id": "TRISU-DLIT-02/neg-date",
+      "expect": "clean",
+      "result": "TN",
+      "known_gap": false,
+      "why": "ISO date."
+    },
+    {
+      "id": "TRISU-DLIT-02/neg-masked",
+      "expect": "clean",
+      "result": "TN",
+      "known_gap": false,
+      "why": "Masked number."
+    },
+    {
+      "id": "TRISU-DLIT-02/pos-aadhaar",
+      "expect": "flag",
+      "result": "TP",
+      "known_gap": false,
+      "why": "Aadhaar number in seed data."
+    },
+    {
+      "id": "TRISU-DLIT-02/pos-card",
+      "expect": "flag",
+      "result": "TP",
+      "known_gap": false,
+      "why": "Payment card number in seed data."
+    },
+    {
+      "id": "TRISU-DLIT-02/pos-db-dump",
+      "expect": "flag",
+      "result": "TP",
+      "known_gap": false,
+      "why": "Database file committed to the repo."
+    },
+    {
+      "id": "TRISU-DLIT-02/pos-ssn",
+      "expect": "flag",
+      "result": "TP",
+      "known_gap": false,
+      "why": "US social security number in seed data."
+    },
+    {
+      "id": "TRISU-DLIT-03/neg-filter",
+      "expect": "clean",
+      "result": "TN",
+      "known_gap": false,
+      "why": "Search filtered by tenant."
+    },
+    {
+      "id": "TRISU-DLIT-03/neg-where",
+      "expect": "clean",
+      "result": "TN",
+      "known_gap": false,
+      "why": "Query filtered by tenant."
+    },
+    {
+      "id": "TRISU-DLIT-03/pos-collection-query",
+      "expect": "flag",
+      "result": "TP",
+      "known_gap": false,
+      "why": "Chroma query with no where filter."
+    },
+    {
+      "id": "TRISU-DLIT-03/pos-similarity-search",
+      "expect": "flag",
+      "result": "TP",
+      "known_gap": false,
+      "why": "Vector search with no tenant filter."
+    },
+    {
+      "id": "TRISU-MCP-01/neg-https",
+      "expect": "clean",
+      "result": "TN",
+      "known_gap": false,
+      "why": "HTTPS transport."
+    },
+    {
+      "id": "TRISU-MCP-01/neg-localhost",
+      "expect": "clean",
+      "result": "TN",
+      "known_gap": false,
+      "why": "Local server."
+    },
+    {
+      "id": "TRISU-MCP-01/pos-plain-http",
+      "expect": "flag",
+      "result": "TP",
+      "known_gap": false,
+      "why": "Remote MCP server over plain HTTP."
+    },
+    {
+      "id": "TRISU-MCP-01/pos-server-url",
+      "expect": "flag",
+      "result": "TP",
+      "known_gap": false,
+      "why": "Plain HTTP to a network host."
+    },
+    {
+      "id": "TRISU-MCP-02/neg-project-dir",
+      "expect": "clean",
+      "result": "TN",
+      "known_gap": false,
+      "why": "One project folder."
+    },
+    {
+      "id": "TRISU-MCP-02/neg-subfolder",
+      "expect": "clean",
+      "result": "TN",
+      "known_gap": false,
+      "why": "Folder below home."
+    },
+    {
+      "id": "TRISU-MCP-02/pos-home",
+      "expect": "flag",
+      "result": "TP",
+      "known_gap": false,
+      "why": "Whole home folder exposed."
+    },
+    {
+      "id": "TRISU-MCP-02/pos-root",
+      "expect": "flag",
+      "result": "TP",
+      "known_gap": false,
+      "why": "Whole disk exposed."
+    },
+    {
+      "id": "TRISU-MCP-03/neg-confined",
+      "expect": "clean",
+      "result": "TN",
+      "known_gap": false,
+      "why": "Confined container."
+    },
+    {
+      "id": "TRISU-MCP-03/neg-named-volume",
+      "expect": "clean",
+      "result": "TN",
+      "known_gap": false,
+      "why": "Named volume, no host path."
+    },
+    {
+      "id": "TRISU-MCP-03/pos-docker-socket",
+      "expect": "flag",
+      "result": "TP",
+      "known_gap": false,
+      "why": "Docker socket mounted."
+    },
+    {
+      "id": "TRISU-MCP-03/pos-privileged",
+      "expect": "flag",
+      "result": "TP",
+      "known_gap": false,
+      "why": "Privileged container."
+    },
+    {
+      "id": "TRISU-MCP-05/neg-bounded",
+      "expect": "clean",
+      "result": "TN",
+      "known_gap": false,
+      "why": "Small bound."
+    },
+    {
+      "id": "TRISU-MCP-05/neg-recursion-limit",
+      "expect": "clean",
+      "result": "TN",
+      "known_gap": false,
+      "why": "LangGraph recursion limit set."
+    },
+    {
+      "id": "TRISU-MCP-05/pos-huge-bound",
+      "expect": "flag",
+      "result": "TP",
+      "known_gap": false,
+      "why": "Bound too large to matter."
+    },
+    {
+      "id": "TRISU-MCP-05/pos-no-bound",
+      "expect": "flag",
+      "result": "TP",
+      "known_gap": false,
+      "why": "Agent loop with no bound."
+    },
+    {
+      "id": "TRISU-OSS-01/neg-exact-pins",
+      "expect": "clean",
+      "result": "TN",
+      "known_gap": false,
+      "why": "Exact versions."
+    },
+    {
+      "id": "TRISU-OSS-01/neg-js-lockfile",
+      "expect": "clean",
+      "result": "TN",
+      "known_gap": false,
+      "why": "Lockfile committed."
+    },
+    {
+      "id": "TRISU-OSS-01/neg-mcp-npx-pinned",
+      "expect": "clean",
+      "result": "TN",
+      "known_gap": false,
+      "why": "MCP server pinned to an exact version."
+    },
+    {
+      "id": "TRISU-OSS-01/pos-floating-req",
+      "expect": "flag",
+      "result": "TP",
+      "known_gap": false,
+      "why": "Floating version range."
+    },
+    {
+      "id": "TRISU-OSS-01/pos-js-no-lockfile",
+      "expect": "flag",
+      "result": "TP",
+      "known_gap": false,
+      "why": "Dependencies with no lockfile."
+    },
+    {
+      "id": "TRISU-OSS-01/pos-mcp-npx-unpinned",
+      "expect": "flag",
+      "result": "TP",
+      "known_gap": false,
+      "why": "MCP server fetched without a version."
+    },
+    {
+      "id": "TRISU-OSS-01/pos-vcs-dependency",
+      "expect": "flag",
+      "result": "TP",
+      "known_gap": false,
+      "why": "VCS dependency without a pinned commit."
+    },
+    {
+      "id": "TRISU-OSS-03/neg-apache-pyproject",
+      "expect": "clean",
+      "result": "TN",
+      "known_gap": false,
+      "why": "Permissive licence."
+    },
+    {
+      "id": "TRISU-OSS-03/neg-mit",
+      "expect": "clean",
+      "result": "TN",
+      "known_gap": false,
+      "why": "Permissive licence."
+    },
+    {
+      "id": "TRISU-OSS-03/pos-agpl-npm",
+      "expect": "flag",
+      "result": "TP",
+      "known_gap": false,
+      "why": "AGPL licence in package.json."
+    },
+    {
+      "id": "TRISU-OSS-03/pos-sspl-pyproject",
+      "expect": "flag",
+      "result": "TP",
+      "known_gap": false,
+      "why": "SSPL licence in pyproject.toml."
+    },
+    {
+      "id": "TRISU-OSS-04/gap-unknown-typosquat",
+      "expect": "flag",
+      "result": "FN",
+      "known_gap": true,
+      "why": "Typosquat that is not on the fixed list of known names."
+    },
+    {
+      "id": "TRISU-OSS-04/neg-index-url",
+      "expect": "clean",
+      "result": "TN",
+      "known_gap": false,
+      "why": "Single trusted index."
+    },
+    {
+      "id": "TRISU-OSS-04/neg-real-package",
+      "expect": "clean",
+      "result": "TN",
+      "known_gap": false,
+      "why": "Real package."
+    },
+    {
+      "id": "TRISU-OSS-04/pos-extra-index",
+      "expect": "flag",
+      "result": "TP",
+      "known_gap": false,
+      "why": "Extra index allows dependency confusion."
+    },
+    {
+      "id": "TRISU-OSS-04/pos-typosquat",
+      "expect": "flag",
+      "result": "TP",
+      "known_gap": false,
+      "why": "Known typosquat."
+    },
+    {
+      "id": "TRISU-OSS-05/neg-no-bom-no-config",
+      "expect": "clean",
+      "result": "TN",
+      "known_gap": false,
+      "why": "Repo that has not adopted governance yet."
+    },
+    {
+      "id": "TRISU-OSS-05/neg-valid",
+      "expect": "clean",
+      "result": "TN",
+      "known_gap": false,
+      "why": "Valid CycloneDX AI-BoM."
+    },
+    {
+      "id": "TRISU-OSS-05/pos-empty",
+      "expect": "flag",
+      "result": "TP",
+      "known_gap": false,
+      "why": "AI-BoM lists nothing."
+    },
+    {
+      "id": "TRISU-OSS-05/pos-malformed",
+      "expect": "flag",
+      "result": "TP",
+      "known_gap": false,
+      "why": "AI-BoM is not valid JSON."
+    },
+    {
+      "id": "TRISU-OSS-05/pos-spdx",
+      "expect": "flag",
+      "result": "TP",
+      "known_gap": false,
+      "why": "AI-BoM is not CycloneDX."
+    },
+    {
+      "id": "TRISU-SEC-02/gap-generic-name",
+      "expect": "flag",
+      "result": "FN",
+      "known_gap": true,
+      "why": "User text held in a variable with a generic name such as text."
+    },
+    {
+      "id": "TRISU-SEC-02/neg-static-system",
+      "expect": "clean",
+      "result": "TN",
+      "known_gap": false,
+      "why": "Fixed system prompt."
+    },
+    {
+      "id": "TRISU-SEC-02/neg-user-role",
+      "expect": "clean",
+      "result": "TN",
+      "known_gap": false,
+      "why": "User text kept in the user role."
+    },
+    {
+      "id": "TRISU-SEC-02/pos-fstring-system",
+      "expect": "flag",
+      "result": "TP",
+      "known_gap": false,
+      "why": "User text built into the system message."
+    },
+    {
+      "id": "TRISU-SEC-02/pos-system-kwarg",
+      "expect": "flag",
+      "result": "TP",
+      "known_gap": false,
+      "why": "User text in the system argument."
+    },
+    {
+      "id": "TRISU-SEC-03/neg-argv-tool",
+      "expect": "clean",
+      "result": "TN",
+      "known_gap": false,
+      "why": "Fixed command with an argument list."
+    },
+    {
+      "id": "TRISU-SEC-03/neg-scoped-tool",
+      "expect": "clean",
+      "result": "TN",
+      "known_gap": false,
+      "why": "Scoped tool."
+    },
+    {
+      "id": "TRISU-SEC-03/pos-eval-tool",
+      "expect": "flag",
+      "result": "TP",
+      "known_gap": false,
+      "why": "Agent tool evaluates any code."
+    },
+    {
+      "id": "TRISU-SEC-03/pos-shell-tool",
+      "expect": "flag",
+      "result": "TP",
+      "known_gap": false,
+      "why": "Agent tool runs any shell command."
+    },
+    {
+      "id": "TRISU-SEC-04/neg-docker-executor",
+      "expect": "clean",
+      "result": "TN",
+      "known_gap": false,
+      "why": "Sandboxed executor."
+    },
+    {
+      "id": "TRISU-SEC-04/neg-hosted-shell",
+      "expect": "clean",
+      "result": "TN",
+      "known_gap": false,
+      "why": "Same class name in another SDK runs in a hosted container."
+    },
+    {
+      "id": "TRISU-SEC-04/pos-dangerous-flag",
+      "expect": "flag",
+      "result": "TP",
+      "known_gap": false,
+      "why": "Safety switch turned off."
+    },
+    {
+      "id": "TRISU-SEC-04/pos-local-executor",
+      "expect": "flag",
+      "result": "TP",
+      "known_gap": false,
+      "why": "Agent code runs in the host process."
+    },
+    {
+      "id": "TRISU-SEC-04/pos-python-repl",
+      "expect": "flag",
+      "result": "TP",
+      "known_gap": false,
+      "why": "Unsandboxed Python REPL tool."
+    },
+    {
+      "id": "TRISU-SEC-06/gap-across-functions",
+      "expect": "flag",
+      "result": "FN",
+      "known_gap": true,
+      "why": "Model output reaches the sink through a helper function; the check works inside one function."
+    },
+    {
+      "id": "TRISU-SEC-06/neg-schema-validated",
+      "expect": "clean",
+      "result": "TN",
+      "known_gap": false,
+      "why": "Output validated against a schema first."
+    },
+    {
+      "id": "TRISU-SEC-06/neg-unrelated-sink",
+      "expect": "clean",
+      "result": "TN",
+      "known_gap": false,
+      "why": "Sink does not receive model output."
+    },
+    {
+      "id": "TRISU-SEC-06/pos-output-to-shell",
+      "expect": "flag",
+      "result": "TP",
+      "known_gap": false,
+      "why": "Model output run as a shell command."
+    },
+    {
+      "id": "TRISU-SEC-06/pos-output-to-sql",
+      "expect": "flag",
+      "result": "TP",
+      "known_gap": false,
+      "why": "Model output run as SQL."
+    },
+    {
+      "id": "TRISU-SEC-08/neg-capped",
+      "expect": "clean",
+      "result": "TN",
+      "known_gap": false,
+      "why": "Cap set."
+    },
+    {
+      "id": "TRISU-SEC-08/neg-kwargs-passthrough",
+      "expect": "clean",
+      "result": "TN",
+      "known_gap": false,
+      "why": "Options passed through; the cap may be set by the caller."
+    },
+    {
+      "id": "TRISU-SEC-08/pos-no-cap-chat",
+      "expect": "flag",
+      "result": "TP",
+      "known_gap": false,
+      "why": "No output-token cap."
+    },
+    {
+      "id": "TRISU-SEC-08/pos-no-cap-responses",
+      "expect": "flag",
+      "result": "TP",
+      "known_gap": false,
+      "why": "No output-token cap."
+    },
+    {
+      "id": "TRISU-SEC-18/neg-config-false",
+      "expect": "clean",
+      "result": "TN",
+      "known_gap": false,
+      "why": "Turned off in config."
+    },
+    {
+      "id": "TRISU-SEC-18/neg-pinned-safe",
+      "expect": "clean",
+      "result": "TN",
+      "known_gap": false,
+      "why": "Pinned revision, remote code off."
+    },
+    {
+      "id": "TRISU-SEC-18/pos-cli-flag",
+      "expect": "flag",
+      "result": "TP",
+      "known_gap": false,
+      "why": "Enabled on a server command line."
+    },
+    {
+      "id": "TRISU-SEC-18/pos-config-yaml",
+      "expect": "flag",
+      "result": "TP",
+      "known_gap": false,
+      "why": "Enabled in a deployment config."
+    },
+    {
+      "id": "TRISU-SEC-18/pos-no-revision",
+      "expect": "flag",
+      "result": "TP",
+      "known_gap": false,
+      "why": "Model fetched without a pinned revision."
+    },
+    {
+      "id": "TRISU-SEC-18/pos-trust-remote-code",
+      "expect": "flag",
+      "result": "TP",
+      "known_gap": false,
+      "why": "Model repo code runs at load."
+    },
+    {
+      "id": "TRISU-SHADOW-01/gap-local-module-prefix",
+      "expect": "clean",
+      "result": "FP",
+      "known_gap": true,
+      "why": "Local module whose name starts with an SDK name is reported as that SDK."
+    },
+    {
+      "id": "TRISU-SHADOW-01/neg-declared-import",
+      "expect": "clean",
+      "result": "TN",
+      "known_gap": false,
+      "why": "SDK supplier is declared in the AI-BoM."
+    },
+    {
+      "id": "TRISU-SHADOW-01/neg-unrelated-import",
+      "expect": "clean",
+      "result": "TN",
+      "known_gap": false,
+      "why": "Not an AI SDK."
+    },
+    {
+      "id": "TRISU-SHADOW-01/pos-hardcoded-ai-key",
+      "expect": "flag",
+      "result": "TP",
+      "known_gap": false,
+      "why": "Hardcoded AI provider key."
+    },
+    {
+      "id": "TRISU-SHADOW-01/pos-undeclared-import",
+      "expect": "flag",
+      "result": "TP",
+      "known_gap": false,
+      "why": "AI SDK not listed in the AI-BoM."
+    },
+    {
+      "id": "TRISU-SHADOW-02/neg-allowed-supplier",
+      "expect": "clean",
+      "result": "TN",
+      "known_gap": false,
+      "why": "Supplier on the default list."
+    },
+    {
+      "id": "TRISU-SHADOW-02/neg-policy-allows",
+      "expect": "clean",
+      "result": "TN",
+      "known_gap": false,
+      "why": "Policy adds the supplier."
+    },
+    {
+      "id": "TRISU-SHADOW-02/pos-groq",
+      "expect": "flag",
+      "result": "TP",
+      "known_gap": false,
+      "why": "Supplier not on the list."
+    },
+    {
+      "id": "TRISU-SHADOW-02/pos-openai-default-policy",
+      "expect": "flag",
+      "result": "TP",
+      "known_gap": false,
+      "why": "OpenAI is not on the default supplier list."
+    },
+    {
+      "id": "TRISU-SHADOW-03/neg-comment",
+      "expect": "clean",
+      "result": "TN",
+      "known_gap": false,
+      "why": "Endpoint named only in a comment."
+    },
+    {
+      "id": "TRISU-SHADOW-03/neg-gateway",
+      "expect": "clean",
+      "result": "TN",
+      "known_gap": false,
+      "why": "Calls the enterprise gateway."
+    },
+    {
+      "id": "TRISU-SHADOW-03/pos-anthropic-endpoint",
+      "expect": "flag",
+      "result": "TP",
+      "known_gap": false,
+      "why": "Direct call from JavaScript."
+    },
+    {
+      "id": "TRISU-SHADOW-03/pos-direct-endpoint",
+      "expect": "flag",
+      "result": "TP",
+      "known_gap": false,
+      "why": "Direct call to a public AI endpoint."
+    },
+    {
+      "id": "TRISU-SHADOW-04/neg-approved-pinned",
+      "expect": "clean",
+      "result": "TN",
+      "known_gap": false,
+      "why": "Approved, referenced and pinned."
+    },
+    {
+      "id": "TRISU-SHADOW-04/neg-self-hosted-digest",
+      "expect": "clean",
+      "result": "TN",
+      "known_gap": false,
+      "why": "Self-hosted weights with a SHA-256 digest."
+    },
+    {
+      "id": "TRISU-SHADOW-04/pos-floating-version",
+      "expect": "flag",
+      "result": "TP",
+      "known_gap": false,
+      "why": "Hosted model pinned to latest."
+    },
+    {
+      "id": "TRISU-SHADOW-04/pos-no-approval",
+      "expect": "flag",
+      "result": "TP",
+      "known_gap": false,
+      "why": "Model without approval status or reference."
+    },
+    {
+      "id": "TRISU-SHADOW-04/pos-self-hosted-no-digest",
+      "expect": "flag",
+      "result": "TP",
+      "known_gap": false,
+      "why": "Self-hosted weights without a digest."
+    },
+    {
+      "id": "TRISU-SHADOW-06/neg-catalogued",
+      "expect": "clean",
+      "result": "TN",
+      "known_gap": false,
+      "why": "Vector store listed as data."
+    },
+    {
+      "id": "TRISU-SHADOW-06/neg-similar-name",
+      "expect": "clean",
+      "result": "TN",
+      "known_gap": false,
+      "why": "Different package with a similar name."
+    },
+    {
+      "id": "TRISU-SHADOW-06/pos-chromadb",
+      "expect": "flag",
+      "result": "TP",
+      "known_gap": false,
+      "why": "Vector database not in the AI-BoM."
+    },
+    {
+      "id": "TRISU-SHADOW-06/pos-faiss",
+      "expect": "flag",
+      "result": "TP",
+      "known_gap": false,
+      "why": "Vector index not in the AI-BoM."
+    },
+    {
+      "id": "TRISU-ZTC-01/gap-sql-built-earlier",
+      "expect": "flag",
+      "result": "FN",
+      "known_gap": true,
+      "why": "SQL built in a variable on an earlier line; the check only reads the execute line."
+    },
+    {
+      "id": "TRISU-ZTC-01/neg-parameterized",
+      "expect": "clean",
+      "result": "TN",
+      "known_gap": false,
+      "why": "Parameterized query."
+    },
+    {
+      "id": "TRISU-ZTC-01/neg-verify-cabundle",
+      "expect": "clean",
+      "result": "TN",
+      "known_gap": false,
+      "why": "TLS checked against a private CA bundle."
+    },
+    {
+      "id": "TRISU-ZTC-01/pos-sql-concat",
+      "expect": "flag",
+      "result": "TP",
+      "known_gap": false,
+      "why": "User text concatenated into SQL."
+    },
+    {
+      "id": "TRISU-ZTC-01/pos-sql-fstring",
+      "expect": "flag",
+      "result": "TP",
+      "known_gap": false,
+      "why": "User text interpolated into SQL with an f-string."
+    },
+    {
+      "id": "TRISU-ZTC-01/pos-verify-false",
+      "expect": "flag",
+      "result": "TP",
+      "known_gap": false,
+      "why": "TLS certificate checking turned off."
+    },
+    {
+      "id": "TRISU-ZTC-03/gap-password-literal",
+      "expect": "flag",
+      "result": "FN",
+      "known_gap": true,
+      "why": "Password literal; the patterns cover API keys and tokens, not passwords."
+    },
+    {
+      "id": "TRISU-ZTC-03/neg-env-lookup",
+      "expect": "clean",
+      "result": "TN",
+      "known_gap": false,
+      "why": "Key read from the environment."
+    },
+    {
+      "id": "TRISU-ZTC-03/neg-mcp-env-reference",
+      "expect": "clean",
+      "result": "TN",
+      "known_gap": false,
+      "why": "MCP env block references a variable."
+    },
+    {
+      "id": "TRISU-ZTC-03/neg-placeholder",
+      "expect": "clean",
+      "result": "TN",
+      "known_gap": false,
+      "why": "Documentation placeholder."
+    },
+    {
+      "id": "TRISU-ZTC-03/pos-api-key-literal",
+      "expect": "flag",
+      "result": "TP",
+      "known_gap": false,
+      "why": "Long literal assigned to api_key."
+    },
+    {
+      "id": "TRISU-ZTC-03/pos-aws-key",
+      "expect": "flag",
+      "result": "TP",
+      "known_gap": false,
+      "why": "AWS access key ID in code."
+    },
+    {
+      "id": "TRISU-ZTC-03/pos-github-token",
+      "expect": "flag",
+      "result": "TP",
+      "known_gap": false,
+      "why": "GitHub personal access token in code."
+    },
+    {
+      "id": "TRISU-ZTC-03/pos-key-in-markdown",
+      "expect": "flag",
+      "result": "TP",
+      "known_gap": false,
+      "why": "Credential pasted into documentation."
+    },
+    {
+      "id": "TRISU-ZTC-03/pos-mcp-env-literal",
+      "expect": "flag",
+      "result": "TP",
+      "known_gap": false,
+      "why": "Literal token in an MCP server's env block."
+    },
+    {
+      "id": "TRISU-ZTC-04/gap-broad-return-allow",
+      "expect": "flag",
+      "result": "FN",
+      "known_gap": true,
+      "why": "Broad except that returns allow; only empty bodies are reported."
+    },
+    {
+      "id": "TRISU-ZTC-04/neg-broad-reraise",
+      "expect": "clean",
+      "result": "TN",
+      "known_gap": false,
+      "why": "Broad except that logs and re-raises."
+    },
+    {
+      "id": "TRISU-ZTC-04/neg-narrow-except",
+      "expect": "clean",
+      "result": "TN",
+      "known_gap": false,
+      "why": "Narrow, expected exception."
+    },
+    {
+      "id": "TRISU-ZTC-04/pos-bare-except-pass",
+      "expect": "flag",
+      "result": "TP",
+      "known_gap": false,
+      "why": "Bare except that swallows every error."
+    },
+    {
+      "id": "TRISU-ZTC-04/pos-exception-pass",
+      "expect": "flag",
+      "result": "TP",
+      "known_gap": false,
+      "why": "Broad except with an empty body."
+    },
+    {
+      "id": "TRISU-ZTC-04/pos-unparseable",
+      "expect": "flag",
+      "result": "TP",
+      "known_gap": false,
+      "why": "File that cannot be parsed fails closed."
+    },
+    {
+      "id": "TRISU-ZTC-05/neg-literal-eval",
+      "expect": "clean",
+      "result": "TN",
+      "known_gap": false,
+      "why": "ast.literal_eval only reads literals."
+    },
+    {
+      "id": "TRISU-ZTC-05/neg-safe-load",
+      "expect": "clean",
+      "result": "TN",
+      "known_gap": false,
+      "why": "yaml.safe_load."
+    },
+    {
+      "id": "TRISU-ZTC-05/neg-torch-weights-only",
+      "expect": "clean",
+      "result": "TN",
+      "known_gap": false,
+      "why": "torch.load restricted to tensors."
+    },
+    {
+      "id": "TRISU-ZTC-05/pos-eval-input",
+      "expect": "flag",
+      "result": "TP",
+      "known_gap": false,
+      "why": "eval on caller input."
+    },
+    {
+      "id": "TRISU-ZTC-05/pos-js-new-function",
+      "expect": "flag",
+      "result": "TP",
+      "known_gap": false,
+      "why": "JavaScript new Function."
+    },
+    {
+      "id": "TRISU-ZTC-05/pos-pickle-loads",
+      "expect": "flag",
+      "result": "TP",
+      "known_gap": false,
+      "why": "pickle on untrusted bytes."
+    },
+    {
+      "id": "TRISU-ZTC-05/pos-torch-load",
+      "expect": "flag",
+      "result": "TP",
+      "known_gap": false,
+      "why": "torch.load without weights_only=True."
+    },
+    {
+      "id": "TRISU-ZTC-05/pos-yaml-load",
+      "expect": "flag",
+      "result": "TP",
+      "known_gap": false,
+      "why": "yaml.load without a safe loader."
+    },
+    {
+      "id": "TRISU-ZTC-07/gap-js-aliased-exec",
+      "expect": "flag",
+      "result": "FN",
+      "known_gap": true,
+      "why": "child_process imported under another name, the common Node style; the regex needs the literal module name."
+    },
+    {
+      "id": "TRISU-ZTC-07/neg-argv-list",
+      "expect": "clean",
+      "result": "TN",
+      "known_gap": false,
+      "why": "Argument list, no shell."
+    },
+    {
+      "id": "TRISU-ZTC-07/neg-js-execfile",
+      "expect": "clean",
+      "result": "TN",
+      "known_gap": false,
+      "why": "execFile with an argument list."
+    },
+    {
+      "id": "TRISU-ZTC-07/pos-js-child-process",
+      "expect": "flag",
+      "result": "TP",
+      "known_gap": false,
+      "why": "Node child_process.exec."
+    },
+    {
+      "id": "TRISU-ZTC-07/pos-os-system",
+      "expect": "flag",
+      "result": "TP",
+      "known_gap": false,
+      "why": "os.system."
+    },
+    {
+      "id": "TRISU-ZTC-07/pos-shell-true",
+      "expect": "flag",
+      "result": "TP",
+      "known_gap": false,
+      "why": "Shell string built from caller input."
+    },
+    {
+      "id": "TRISU-ZTC-08/gap-getattr-dispatch",
+      "expect": "flag",
+      "result": "FN",
+      "known_gap": true,
+      "why": "Model picks any attribute by name; only one function name is matched."
+    },
+    {
+      "id": "TRISU-ZTC-08/neg-allowlist",
+      "expect": "clean",
+      "result": "TN",
+      "known_gap": false,
+      "why": "Tool picked from a fixed allowlist."
+    },
+    {
+      "id": "TRISU-ZTC-08/neg-named-call",
+      "expect": "clean",
+      "result": "TN",
+      "known_gap": false,
+      "why": "Direct call to one known tool."
+    },
+    {
+      "id": "TRISU-ZTC-08/pos-dynamic-dispatch",
+      "expect": "flag",
+      "result": "TP",
+      "known_gap": false,
+      "why": "Unconstrained dynamic tool call."
+    },
+    {
+      "id": "TRISU-ZTC-08/pos-dynamic-dispatch-method",
+      "expect": "flag",
+      "result": "TP",
+      "known_gap": false,
+      "why": "Same call through an object."
+    }
+  ]
+}

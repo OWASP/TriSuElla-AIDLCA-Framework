@@ -1,0 +1,2 @@
+# Upstream is https://api.{{OPENAI_HOST}}/v1 behind the gateway
+URL = "https://ai-gateway.internal.example/v1"

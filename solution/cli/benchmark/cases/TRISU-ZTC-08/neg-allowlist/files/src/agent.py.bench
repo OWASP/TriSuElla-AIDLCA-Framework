@@ -1,0 +1,5 @@
+TOOLS = {'search': search, 'weather': weather}
+def step(name, args):
+    if name not in TOOLS:
+        raise ValueError(name)
+    return TOOLS[name](**args)

@@ -1,0 +1,2 @@
+def go(graph, state):
+    return graph.invoke(state, {'recursion_limit': 50})

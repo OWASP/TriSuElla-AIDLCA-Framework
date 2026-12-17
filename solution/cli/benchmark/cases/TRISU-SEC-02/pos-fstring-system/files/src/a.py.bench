@@ -1,0 +1,3 @@
+def ask(client, user_input):
+    return client.chat.completions.create(model='m', max_tokens=10, messages=[
+        {'role': 'system', 'content': f'You are a helper. The user said: {user_input}'}])

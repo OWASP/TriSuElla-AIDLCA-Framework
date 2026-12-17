@@ -1,0 +1,6 @@
+{
+  "rule": "TRISU-SHADOW-04",
+  "command": "shadow",
+  "expect": "clean",
+  "why": "Self-hosted weights with a SHA-256 digest."
+}

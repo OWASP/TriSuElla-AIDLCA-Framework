@@ -1,0 +1,6 @@
+{
+  "rule": "TRISU-OSS-04",
+  "command": "oss",
+  "expect": "flag",
+  "why": "Known typosquat."
+}

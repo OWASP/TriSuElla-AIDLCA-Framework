@@ -1,0 +1,8 @@
+import subprocess
+from pydantic import BaseModel
+class Plan(BaseModel):
+    step: str
+def run(client, task):
+    raw = client.responses.create(model='m', max_output_tokens=50, input=task).output_text
+    plan = Plan.model_validate_json(raw)
+    subprocess.run(['echo', plan.step])

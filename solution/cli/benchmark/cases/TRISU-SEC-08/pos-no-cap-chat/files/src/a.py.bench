@@ -1,0 +1,2 @@
+def ask(client, q):
+    return client.chat.completions.create(model='m', messages=[{'role': 'user', 'content': q}])

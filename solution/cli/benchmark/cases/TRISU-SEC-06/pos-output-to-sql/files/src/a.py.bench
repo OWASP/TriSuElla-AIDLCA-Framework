@@ -1,0 +1,6 @@
+import anthropic
+c = anthropic.Anthropic()
+def q(cur, ask):
+    msg = c.messages.create(model='m', max_tokens=100, messages=[{'role': 'user', 'content': ask}])
+    sql = msg.content[0].text.strip()
+    cur.execute(sql)

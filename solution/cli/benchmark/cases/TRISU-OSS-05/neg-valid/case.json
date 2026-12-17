@@ -1,0 +1,6 @@
+{
+  "rule": "TRISU-OSS-05",
+  "command": "oss",
+  "expect": "clean",
+  "why": "Valid CycloneDX AI-BoM."
+}
