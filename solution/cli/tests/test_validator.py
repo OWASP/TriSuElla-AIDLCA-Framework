@@ -175,6 +175,9 @@ AGENTIC = {
 }
 
 
+MEDIUM_BLOCKS = 'governance:\n  blocking_severities:\n    - "CRITICAL"\n    - "HIGH"\n    - "MEDIUM"\n'
+
+
 class RuleCoverageTests(unittest.TestCase):
     """ADR-0012: every rule the scanner emits has at least one test that triggers it.
     Inline samples are written to a temp dir; none of them is a real secret. Samples are split
@@ -200,7 +203,8 @@ class RuleCoverageTests(unittest.TestCase):
         ("audit", {"src/a.py": AGENTIC["sec02_fstring"]}, "TRISU-SEC-02"),
         ("audit", {"src/a.py": AGENTIC["sec03_tool"]}, "TRISU-SEC-03"),
         ("audit", {"src/a.py": AGENTIC["sec04_repl"]}, "TRISU-SEC-04"),
-        ("audit", {"src/a.py": AGENTIC["sec08_nocap"]}, "TRISU-SEC-08"),
+        # MEDIUM: blocks only when the policy lists MEDIUM (otherwise advisory, see SeverityGateTests).
+        ("audit", {"src/a.py": AGENTIC["sec08_nocap"], "trisuella.config.yaml": MEDIUM_BLOCKS}, "TRISU-SEC-08"),
         ("audit", {"src/a.py": AGENTIC["mcp05_unbounded"]}, "TRISU-MCP-05"),
     ]
 
@@ -1209,6 +1213,51 @@ class ReleasePipelineTests(unittest.TestCase):
         text = (self.ROOT / ".github" / "dependabot.yml").read_text(encoding="utf-8")
         self.assertIn('package-ecosystem: "github-actions"', text)
         self.assertIn('directory: "/solution/cli"', text)
+
+
+class SeverityGateTests(unittest.TestCase):
+    """CRITICAL and HIGH always block; MEDIUM and LOW block only when blocking_severities lists them."""
+
+    def audit(self, config=None, sarif=False):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "src" / "a.py"
+            path.parent.mkdir(parents=True)
+            path.write_text(AGENTIC["sec08_nocap"], encoding="utf-8")
+            if config is not None:
+                (Path(tmp) / "trisuella.config.yaml").write_text(config, encoding="utf-8")
+            args = ["audit", "--target", tmp]
+            report = Path(tmp) / "out.sarif"
+            if sarif:
+                args += ["--sarif", str(report)]
+            code, out = run(*args)
+            data = json.loads(report.read_text(encoding="utf-8")) if sarif else None
+            return code, out, data
+
+    def test_medium_is_advisory_by_default(self):
+        code, out, data = self.audit(sarif=True)
+        self.assertEqual(code, 0, out)
+        self.assertIn("Advisory findings", out)
+        self.assertIn("TRISU-SEC-08", out)
+        rules = [r["ruleId"] for r in data["runs"][0]["results"]]
+        self.assertIn("TRISU-SEC-08", rules, "advisory findings are still exported")
+
+    def test_medium_blocks_when_policy_lists_it(self):
+        code, out, _ = self.audit(config=MEDIUM_BLOCKS)
+        self.assertEqual(code, 1, out)
+
+    def test_listing_low_does_not_make_medium_block(self):
+        code, out, _ = self.audit(config='governance:\n  blocking_severities:\n    - "CRITICAL"\n    - "HIGH"\n    - "LOW"\n')
+        self.assertEqual(code, 0, out)
+
+    def test_high_still_blocks_next_to_an_advisory(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "src"
+            src.mkdir()
+            (src / "a.py").write_text(AGENTIC["sec08_nocap"], encoding="utf-8")
+            place(tmp, "eval_sink.py.txt", "src/b.py")
+            code, out = run("audit", "--target", tmp)
+            self.assertEqual(code, 1, out)
+            self.assertIn("Advisory findings", out)
 
 
 if __name__ == "__main__":

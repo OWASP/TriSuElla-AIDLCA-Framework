@@ -169,7 +169,7 @@ To accept a finding for a limited time, add `trisuella.waivers.json` at the root
 - `expires` may be at most 30 days ahead; renew a waiver by re-approving it. Leaked credentials (`TRISU-ZTC-03`) and scan-integrity findings cannot be waived.
 - A file that is not valid JSON, or has an entry missing a required field, is rejected whole and the gate fails.
 - Protect the file with CODEOWNERS, because it can turn findings off.
-- `governance.blocking_severities` in `trisuella.config.yaml` can only tighten the gate. If it leaves out `CRITICAL` or `HIGH`, the audit fails; use a waiver for a specific exception instead.
+- `governance.blocking_severities` in `trisuella.config.yaml` can only tighten the gate. `CRITICAL` and `HIGH` always block. `MEDIUM` and `LOW` findings are advisory: printed under "Advisory findings" and kept in SARIF and OCSF, but they do not fail `audit`, `shadow` or `oss` unless you list them. If the setting leaves out `CRITICAL` or `HIGH`, the audit fails; use a waiver for a specific exception instead.
 
 #### Pull requests are judged by the base branch's policy
 On a pull request, the gate reads `trisuella.config.yaml` and `trisuella.waivers.json` from the base branch, not from the pull request (ADR-0018). A waiver or config change in a pull request takes effect only after it is merged.

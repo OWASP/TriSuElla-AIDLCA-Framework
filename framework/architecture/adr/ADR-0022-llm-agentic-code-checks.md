@@ -45,7 +45,7 @@ About 250 lines in the scanner; 24 test checks, positive and negative for each r
 - TRISU-SEC-02 relies on variable names. A user value held in `text` or `data` is not seen.
 
 ## Migration
-Repos that adopt this version may see new SEC-06, SEC-02, SEC-03 and SEC-04 findings. On the six public repos the run added 9 findings in total (4 TRISU-MCP-05, 1 TRISU-SEC-04, 4 TRISU-SEC-08), all of the reported shape. Real cases that should stay record a time-boxed waiver.
+Repos that adopt this version may see new SEC-06, SEC-02, SEC-03 and SEC-04 findings. TRISU-SEC-08 is MEDIUM, so it is advisory unless `governance.blocking_severities` lists MEDIUM (patch 0032; before that fix every finding failed the gate). On the six public repos the run added 9 findings in total (4 TRISU-MCP-05, 1 TRISU-SEC-04, 4 TRISU-SEC-08), all of the reported shape. Real cases that should stay record a time-boxed waiver.
 
 ## Not covered (stay process-enforced)
 TRISU-SEC-05 and TRISU-MCP-06 (human approval for high-impact actions), TRISU-MCP-04 (tool output sanitization), TRISU-SEC-07 (PII detection), TRISU-SEC-10 (memory segregation), TRISU-SEC-12 (agent collusion), TRISU-SEC-19 (grounding). Each needs runtime context or intent that the code alone does not show.

@@ -15,7 +15,7 @@ from .core import (  # noqa: F401
     find_framework_root, is_scannable, is_secret_only_scannable, is_self_or_data_file, locate,
     outside_root, report_policy_source,
 )
-from .config import gate_policy_findings, get_declared_ai_assets, load_trisuella_config
+from .config import gate_policy_findings, get_declared_ai_assets, load_trisuella_config, split_blocking
 from .ztc import oversize_finding
 from .filescan import scan_file_for_secrets_only, scan_file_for_shadow_ai, scan_file_for_ztc
 from .oss import audit_dependency_manifest, find_dependency_manifests
@@ -83,6 +83,16 @@ def cmd_check(root_dir: Path = None) -> int:
     return 0
 
 
+def _report_advisory(advisory: list) -> None:
+    """Findings below governance.blocking_severities: shown and exported, not blocking."""
+    if not advisory:
+        return
+    print(f"\n{Colors.YELLOW}{Colors.BOLD}Advisory findings, not blocking under governance.blocking_severities "
+          f"({len(advisory)}):{Colors.RESET}")
+    for src, lnum, sev, rule_id, desc in advisory:
+        print(f"  {Colors.YELLOW}[{sev}]{Colors.RESET} [{rule_id}] {src}:{lnum} -> {desc}")
+
+
 def cmd_oss(root_dir: Path, target_dir: Path = None, sarif_file: str = None, ocsf_file: str = None,
             policy_dir: Path = None) -> int:
     """Audits open source dependencies, lockfile hash pinning, licenses, and SBOM integrity."""
@@ -136,6 +146,7 @@ def cmd_oss(root_dir: Path, target_dir: Path = None, sarif_file: str = None, ocs
     governance_root = target_dir or root_dir
     policy_root = policy_dir or governance_root
     report_policy_source(governance_root, policy_dir)
+    config = load_trisuella_config(policy_root)
     findings, waived = apply_waivers(findings, search_path, governance_root, policy_root=policy_root)
     _report_waived(waived)
 
@@ -144,6 +155,8 @@ def cmd_oss(root_dir: Path, target_dir: Path = None, sarif_file: str = None, ocs
     if ocsf_file:
         export_ocsf(findings, ocsf_file, "oss", policy_root, waived=waived, sarif_file=sarif_file)
 
+    findings, advisory = split_blocking(findings, config)
+    _report_advisory(advisory)
     if findings:
         print(f"\n{Colors.RED}{Colors.BOLD}🚨 OSS SUPPLY CHAIN BLOCKERS TRIGGERED ({len(findings)} findings):{Colors.RESET}")
         for src, lnum, sev, rule_id, desc in findings:
@@ -235,11 +248,13 @@ def cmd_audit(root_dir: Path, target_dir: Path = None, sarif_file: str = None, e
     if ocsf_file:
         export_ocsf(open_findings, ocsf_file, "audit", policy_root, waived=waived, sarif_file=sarif_file)
 
+    open_findings, advisory = split_blocking(open_findings, config)
+    _report_advisory(advisory)
     if open_findings:
         print(f"\n{Colors.RED}{Colors.BOLD}🚨 BLOCKING GATE TRIGGERED ({len(open_findings)} findings):{Colors.RESET}")
         for src, lnum, sev, rule_id, desc in open_findings:
             print(f"  {Colors.RED}[{sev}]{Colors.RESET} [{rule_id}] {src}:{lnum} -> {desc}")
-        print(f"\n{Colors.RED}Enforcement: System Halt. Remediate all [CRITICAL]/[HIGH] findings before proceeding.{Colors.RESET}")
+        print(f"\n{Colors.RED}Enforcement: System Halt. Remediate the blocking findings above before proceeding.{Colors.RESET}")
         return 1
 
     print(f"\n{Colors.GREEN}{Colors.BOLD}PASSED: Zero open [CRITICAL]/[HIGH] blockers detected. Pipeline clear.{Colors.RESET}")
@@ -341,6 +356,8 @@ def cmd_shadow(root_dir: Path, target_dir: Path = None, sarif_file: str = None, 
     if ocsf_file:
         export_ocsf(findings, ocsf_file, "shadow", policy_root, waived=waived, sarif_file=sarif_file)
 
+    findings, advisory = split_blocking(findings, config)
+    _report_advisory(advisory)
     if findings:
         print(f"\n{Colors.RED}{Colors.BOLD}🚨 SHADOW AI AUDIT BLOCKERS TRIGGERED ({len(findings)} findings):{Colors.RESET}")
         for src, lnum, sev, rule_id, desc in findings:

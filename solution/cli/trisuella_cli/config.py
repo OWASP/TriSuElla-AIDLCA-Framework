@@ -96,6 +96,25 @@ def gate_policy_findings(config: dict) -> list:
     return []
 
 
+ALWAYS_BLOCKING = ("CRITICAL", "HIGH")
+
+
+def blocking_severities(config: dict) -> set:
+    """Severities that fail the gate: CRITICAL and HIGH always, plus MEDIUM or LOW when
+    governance.blocking_severities lists them (tighten-only, TM-10)."""
+    gov = config.get("governance") if isinstance(config, dict) else None
+    sevs = gov.get("blocking_severities") if isinstance(gov, dict) else None
+    listed = {str(x).strip().upper() for x in sevs} if isinstance(sevs, list) else set()
+    return set(ALWAYS_BLOCKING) | (listed & {"MEDIUM", "LOW"})
+
+
+def split_blocking(findings: list, config: dict):
+    """Return (blocking, advisory). Advisory findings are printed and exported, but do not fail."""
+    sevs = blocking_severities(config)
+    blocking = [f for f in findings if f[2] in sevs]
+    return blocking, [f for f in findings if f[2] not in sevs]
+
+
 def get_declared_ai_assets(root_dir: Path) -> dict:
     """Extracts declared AI models, suppliers, and data components from CycloneDX ai-bom.json."""
     bom_file = locate(root_dir, "ai-bom.json", BOM_REL)
