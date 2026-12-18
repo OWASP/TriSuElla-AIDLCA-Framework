@@ -1,0 +1,4 @@
+from psycopg import sql
+
+def rows(cur, table):
+    cur.execute(sql.SQL("SELECT * FROM {}").format(sql.Identifier(table)))

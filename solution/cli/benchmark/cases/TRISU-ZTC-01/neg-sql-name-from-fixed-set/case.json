@@ -1,0 +1,6 @@
+{
+  "rule": "TRISU-ZTC-01",
+  "command": "audit",
+  "expect": "clean",
+  "why": "Table name picked from a fixed mapping in code."
+}

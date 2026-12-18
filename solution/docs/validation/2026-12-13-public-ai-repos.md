@@ -80,11 +80,25 @@ Patch 0036 adds three detections that the benchmark listed as known gaps: SQL bu
 |---|---:|---:|---|
 | TRISU-ZTC-07 shell execution | 18 | 18 | No renamed `child_process` import in these repositories |
 | TRISU-ZTC-03 credentials | 1 | 1 | The password check found nothing after test values such as `"driver-secret"` were excluded |
-| TRISU-ZTC-01 SQL, blocking | 6 | 92 | All in openai-agents-python: 55 fill in a name from `self` or a constant, 37 from a parameter or local (29 of those 37 in `tests/`) |
+| TRISU-ZTC-01 SQL, blocking | 6 | 92 | All in openai-agents-python: 55 fill in a name from `self` or a constant, 37 from a parameter or local (31 of those 37 in `tests/`) |
 | TRISU-ZTC-01 `verify=False` | 6 | 6 | Unchanged |
 
 **What the SQL findings are.** Every new SQL finding fills a table, index or column name into SQL text, with the values themselves passed as `?` parameters. The old check already blocked this pattern when the SQL sat on one line; it missed the same code written as a multi-line f-string.
 
 **Severity (maintainer decision, 17 Dec 2026).** A first draft of patch 0036 reported SQL that fills in values only from `self`/`cls` attributes or ALL_CAPS constants as MEDIUM (advisory). The maintainer chose to keep it blocking: all 92 SQL findings are CRITICAL. Findings from `self` or a constant carry their own message, so triage can tell them apart.
 
-**Open:** the 92 blocking findings are names built in code, not request input, but a static check cannot tell the two apart. A repository like this one would route identifiers through an allow-list or record time-boxed waivers.
+**Open (answered in patch 0037, below):** the 92 blocking findings are names built in code, not request input, but a static check cannot tell the two apart.
+
+## Follow-up, 18 Dec 2026: safe table names (patch 0037)
+
+The maintainer chose to let table and column names through only in the safe forms OWASP recommends, rather than add a list of exceptions that never expires. A name passes when it is quoted by the driver, picked from a fixed set or mapping in code, a string literal in code, or checked first with `not in ALLOWED` or `isidentifier()` and a `raise` or `return`. For `self.name`, every assignment in the class must be one of these.
+
+Same six repositories and commits. Only openai-agents-python has SQL findings.
+
+| TRISU-ZTC-01 SQL, blocking | After 0036 | After 0037 | Why |
+|---|---:|---:|---|
+| Names from `self` or a constant | 55 | 54 | One cleared: a class constant set to the number 5000 |
+| Names from a parameter or local | 37 | 35 | Two cleared: an index name built only from string literals |
+| Total | 92 | 89 | |
+
+**Why 54 still block.** 52 of them fill in `sessions_table` or `messages_table`. Two session classes take these as constructor arguments and store them on `self` without a check, so any caller can pass any text as a table name. That is the pattern the rule exists for. A check in each of the two constructors (`if not sessions_table.isidentifier(): raise ValueError(...)`) would clear the 37 findings in those classes. The 17 in a subclass and in tests would still block, because the check looks at one class at a time and cannot see a parent class's constructor. The 35 from parameters are mostly in `tests/` (31 of 35); a time-boxed waiver on the test folder is the honest fix there.

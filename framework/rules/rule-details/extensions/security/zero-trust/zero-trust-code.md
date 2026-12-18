@@ -55,6 +55,7 @@ Traditional Zero Trust operates at the **perimeter and network layers** (mTLS, f
   ```
 - **Auditing Verification**:
   - `trisu_validator.py audit` scans for unparameterized raw SQL concatenation and raw dict/string unpacking in internal methods.
+  - Table and column names cannot be query parameters. `audit` accepts a name in SQL text only when it is quoted by the driver (`psycopg.sql.Identifier`, `quote_ident`, Django `connection.ops.quote_name`, SQLAlchemy `identifier_preparer.quote`), picked from a fixed set or mapping in code, a string literal in code, or checked first (`if name not in ALLOWED: raise`, `if not name.isidentifier(): raise`). For `self.name`, every assignment in the class must be one of these, so a constructor argument needs the check in the constructor. Any other name blocks.
 
 ---
 

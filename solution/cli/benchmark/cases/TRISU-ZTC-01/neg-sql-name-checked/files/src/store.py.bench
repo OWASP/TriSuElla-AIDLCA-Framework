@@ -1,0 +1,8 @@
+class Store:
+    def __init__(self, table="items"):
+        if not table.isidentifier():
+            raise ValueError(table)
+        self.table = table
+
+    def count(self, conn):
+        return conn.execute(f"SELECT COUNT(*) FROM {self.table}")

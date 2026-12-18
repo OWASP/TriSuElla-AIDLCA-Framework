@@ -79,7 +79,7 @@ From the threat model (`framework/architecture/threat-model.md`):
   provenance to each GitHub release.
 - `SECURITY.md` disclosure policy and `CODEOWNERS`.
 - CI check that blocks unsupported capability claims in the docs (ADR-0006).
-- Labelled scanner benchmark: 156 cases across the 27 enforced rules, with
+- Labelled scanner benchmark: 162 cases across the 27 enforced rules, with
   precision and recall per rule in `solution/docs/validation/benchmark.md`.
   CI fails when a result changes. The cases are written by the project, so
   the scores show regressions and known limits, not real-world accuracy.
@@ -94,10 +94,16 @@ From the threat model (`framework/architecture/threat-model.md`):
 
 - TRISU-ZTC-04 now reports only catch-all empty exception handlers.
 - TRISU-ZTC-01 now also blocks SQL written across several lines, including
-  SQL that fills in only a table name from `self` or a constant. In one of
-  six public repositories tested this added 86 blocking findings (55 of them
-  table names from `self` or a constant), so a repository that builds table
-  names in code should expect to add an allow-list or time-boxed waivers.
+  SQL that fills in a table or column name. A name passes only in the safe
+  forms OWASP recommends: quoted by the driver (`sql.Identifier`,
+  `quote_ident`, Django `quote_name`, SQLAlchemy `identifier_preparer`),
+  picked from a fixed set or mapping in code, a string literal in code, or
+  checked first with `if name not in ALLOWED: raise` or
+  `if not name.isidentifier(): raise`. A name from a constructor argument
+  needs that check in the constructor. Text inside `sql.SQL(...)` or
+  `text(...)` is still checked. In one of six public repositories tested this
+  added 83 blocking findings (54 of them table names passed in to a
+  constructor without a check); the finding message says how to fix each one.
 - Precision fixes from validation against public repositories; SARIF paths
   are relative to the scan target.
 - Status labels in the docs now say what is built and what is planned, and
@@ -116,7 +122,11 @@ From the threat model (`framework/architecture/threat-model.md`):
   complete security review.
 - Signed tags and template integrity checks (ADR-0020) are designed but not
   built.
-- The benchmark records 10 known gaps, for example SQL built in another
+- Table-name checks read one class at a time. A name checked in a parent
+  class's constructor still blocks in a subclass (safe side), and a name
+  changed from outside the class (`store.table = x`) is not seen (recorded
+  as a benchmark gap).
+- The benchmark records 11 known gaps, for example SQL built in another
   function, `child_process` loaded with a dynamic `import()`, passwords in
   Java properties files, and SSN-shaped part numbers. See
   `solution/docs/validation/benchmark.md`.

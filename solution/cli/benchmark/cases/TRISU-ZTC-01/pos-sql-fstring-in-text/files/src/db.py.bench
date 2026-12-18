@@ -1,0 +1,4 @@
+from sqlalchemy import text
+
+def rows(conn, table):
+    return conn.execute(text(f"SELECT * FROM {table}"))

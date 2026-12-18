@@ -1371,6 +1371,82 @@ class GapFixTests(unittest.TestCase):
         self.assertIn("TRISU-ZTC-03", tv.NON_WAIVABLE_RULES)
 
 
+class SafeIdentifierTests(unittest.TestCase):
+    """Patch 0037 (maintainer decision 2026-12-18): table and column names put into SQL text pass
+    the gate only in the safe forms OWASP recommends; everything else still blocks."""
+
+    def _flags(self, text):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "db.py"
+            path.write_text(text, encoding="utf-8")
+            return [f for f in tv.scan_file_for_ztc(path, Path(tmp)) if f[3] == "TRISU-ZTC-01"]
+
+    SAFE = {
+        "driver quoting": "def f(cur, conn, t):\n    cur.execute(f\"SELECT * FROM {quote_ident(t, conn)}\")\n",
+        "Django quote_name": "def f(cur, conn, t):\n    cur.execute(f\"SELECT * FROM {conn.ops.quote_name(t)}\")\n",
+        "SQLAlchemy preparer": "def f(c, d, t):\n    c.execute(f\"SELECT * FROM {d.identifier_preparer.quote(t)}\")\n",
+        "psycopg composed": "from psycopg import sql\ndef f(cur, t):\n"
+                            "    cur.execute(sql.SQL(\"SELECT * FROM {}\").format(sql.Identifier(t)))\n",
+        "fixed mapping": "TABLES = {\"a\": \"alpha\"}\ndef f(cur, k):\n    cur.execute(f\"SELECT * FROM {TABLES[k]}\")\n",
+        "mapping in a variable": "TABLES = {\"a\": \"alpha\"}\ndef f(cur, k):\n    t = TABLES.get(k)\n"
+                                 "    cur.execute(f\"SELECT * FROM {t}\")\n",
+        "checked against a set": "ALLOWED = {\"a\", \"b\"}\ndef f(cur, t):\n    if t not in ALLOWED:\n"
+                                 "        raise ValueError(t)\n    cur.execute(f\"SELECT * FROM {t}\")\n",
+        "isidentifier check": "def f(cur, t):\n    if not t.isidentifier():\n        raise ValueError(t)\n"
+                              "    cur.execute(f\"SELECT * FROM {t}\")\n",
+        "assert in a tuple": "def f(cur, t):\n    assert t in (\"a\", \"b\")\n    cur.execute(f\"SELECT * FROM {t}\")\n",
+        "constructor checks it": "class S:\n    def __init__(self, t=\"x\"):\n        if not t.isidentifier():\n"
+                                 "            raise ValueError(t)\n        self.t = t\n    def q(self, cur):\n"
+                                 "        cur.execute(f\"SELECT * FROM {self.t}\")\n",
+        "class literal": "class S:\n    t = \"users\"\n    def q(self, cur):\n        cur.execute(f\"SELECT * FROM {self.t}\")\n",
+        "literal extended by a literal": "def f(cur):\n    t = \"idx\"\n    t += \"_\"\n"
+                                         "    cur.execute(f\"CREATE INDEX {t} ON a(b)\")\n",
+        "module literal": "TABLE = \"users\"\ndef f(cur):\n    cur.execute(f\"SELECT * FROM {TABLE}\")\n",
+    }
+    UNSAFE = {
+        "constructor argument": "class S:\n    def __init__(self, t=\"x\"):\n        self.t = t\n    def q(self, cur):\n"
+                                "        cur.execute(f\"SELECT * FROM {self.t}\")\n",
+        "checked, then reassigned": "class S:\n    def __init__(self, t=\"x\"):\n        if not t.isidentifier():\n"
+                                    "            raise ValueError(t)\n        self.t = t\n    def use(self, t):\n"
+                                    "        self.t = t\n    def q(self, cur):\n"
+                                    "        cur.execute(f\"SELECT * FROM {self.t}\")\n",
+        "set by a parent class": "class S(Base):\n    def q(self, cur):\n        cur.execute(f\"SELECT * FROM {self.t}\")\n",
+        "check that does not stop": "def f(cur, t):\n    if not t.isidentifier():\n        print(t)\n"
+                                    "    cur.execute(f\"SELECT * FROM {t}\")\n",
+        "literal extended by a caller": "def f(cur, x):\n    t = \"users\"\n    t += x\n"
+                                        "    cur.execute(f\"SELECT * FROM {t}\")\n",
+        "check after use": "def f(cur, t):\n    cur.execute(f\"SELECT * FROM {t}\")\n    assert t.isidentifier()\n",
+        "URL quoting is not SQL quoting": "def f(cur, t):\n    cur.execute(f\"SELECT * FROM {quote(t)}\")\n",
+        "lookup with a caller default": "TABLES = {\"a\": \"b\"}\ndef f(cur, k, d):\n"
+                                        "    cur.execute(f\"SELECT * FROM {TABLES.get(k, d)}\")\n",
+        "parameter shadows a constant": "table = \"users\"\ndef f(cur, table):\n"
+                                        "    cur.execute(f\"SELECT * FROM {table}\")\n",
+        "constant changed by a function": "TABLE = \"users\"\ndef set_t(x):\n    global TABLE\n    TABLE = x\n"
+                                          "def f(cur):\n    cur.execute(f\"SELECT * FROM {TABLE}\")\n",
+        "f-string inside sql.SQL": "from psycopg import sql\ndef f(cur, t):\n    cur.execute(sql.SQL(f\"SELECT * FROM {t}\"))\n",
+        "f-string inside text()": "def f(conn, t):\n    conn.execute(text(f\"SELECT * FROM {t}\"))\n",
+        "safe name, unsafe value": "class S:\n    t = \"users\"\n    def q(self, cur, n):\n"
+                                   "        cur.execute(f\"SELECT * FROM {self.t} WHERE n = '{n}'\")\n",
+    }
+
+    def test_safe_name_forms_pass(self):
+        for label, src in self.SAFE.items():
+            with self.subTest(label):
+                self.assertEqual(self._flags(src), [])
+
+    def test_other_name_forms_still_block(self):
+        for label, src in self.UNSAFE.items():
+            with self.subTest(label):
+                found = self._flags(src)
+                self.assertTrue(found)
+                self.assertEqual({f[2] for f in found}, {"CRITICAL"})
+
+    def test_message_says_how_to_fix(self):
+        msg = self._flags(self.UNSAFE["constructor argument"])[0][4]
+        self.assertIn("sql.Identifier", msg)
+        self.assertIn("isidentifier()", msg)
+
+
 class BenchmarkTests(unittest.TestCase):
     """The labelled benchmark (B-15): per-rule precision and recall on a project-written corpus."""
     BENCH = HERE.parent / "benchmark"

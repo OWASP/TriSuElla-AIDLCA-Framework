@@ -1,0 +1,6 @@
+class Store:
+    def __init__(self, table="items"):
+        self.table = table
+
+    def count(self, conn):
+        return conn.execute(f"SELECT COUNT(*) FROM {self.table}")

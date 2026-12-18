@@ -1,0 +1,11 @@
+class Store:
+    table = "items"
+
+    def count(self, conn):
+        return conn.execute(f"SELECT COUNT(*) FROM {self.table}")
+
+
+def handler(conn, request):
+    s = Store()
+    s.table = request.args["t"]
+    return s.count(conn)

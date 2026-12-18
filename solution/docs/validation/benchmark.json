@@ -1,16 +1,16 @@
 {
   "note": "Project-written corpus: measures regressions and documented limits, not real-world accuracy.",
   "summary": {
-    "TP": 83,
-    "FN": 8,
+    "TP": 85,
+    "FN": 9,
     "FP": 2,
-    "TN": 63,
-    "flag_cases": 91,
-    "clean_cases": 65,
-    "known_gaps": 10,
+    "TN": 66,
+    "flag_cases": 94,
+    "clean_cases": 68,
+    "known_gaps": 11,
     "precision": 0.98,
-    "recall": 0.91,
-    "cases": 156,
+    "recall": 0.9,
+    "cases": 162,
     "rules": 27
   },
   "rules": {
@@ -246,15 +246,15 @@
       "recall": 1.0
     },
     "TRISU-ZTC-01": {
-      "TP": 7,
-      "FN": 1,
+      "TP": 9,
+      "FN": 2,
       "FP": 0,
-      "TN": 4,
-      "flag_cases": 8,
-      "clean_cases": 4,
-      "known_gaps": 1,
+      "TN": 7,
+      "flag_cases": 11,
+      "clean_cases": 7,
+      "known_gaps": 2,
       "precision": 1.0,
-      "recall": 0.88
+      "recall": 0.82
     },
     "TRISU-ZTC-03": {
       "TP": 9,
@@ -1014,6 +1014,13 @@
       "why": "SQL built in another function and returned; the check follows variables inside one function only."
     },
     {
+      "id": "TRISU-ZTC-01/gap-sql-name-set-outside-class",
+      "expect": "flag",
+      "result": "FN",
+      "known_gap": true,
+      "why": "Table name changed from outside the class; the check reads one class at a time."
+    },
+    {
       "id": "TRISU-ZTC-01/neg-non-sql-fstring",
       "expect": "clean",
       "result": "TN",
@@ -1026,6 +1033,27 @@
       "result": "TN",
       "known_gap": false,
       "why": "Parameterized query."
+    },
+    {
+      "id": "TRISU-ZTC-01/neg-sql-identifier-quoted",
+      "expect": "clean",
+      "result": "TN",
+      "known_gap": false,
+      "why": "Table name quoted by the driver with sql.Identifier."
+    },
+    {
+      "id": "TRISU-ZTC-01/neg-sql-name-checked",
+      "expect": "clean",
+      "result": "TN",
+      "known_gap": false,
+      "why": "Table name checked to be a plain identifier when the object is built."
+    },
+    {
+      "id": "TRISU-ZTC-01/neg-sql-name-from-fixed-set",
+      "expect": "clean",
+      "result": "TN",
+      "known_gap": false,
+      "why": "Table name picked from a fixed mapping in code."
     },
     {
       "id": "TRISU-ZTC-01/neg-sql-variable-parameterized",
@@ -1075,6 +1103,20 @@
       "result": "TP",
       "known_gap": false,
       "why": "User text interpolated into SQL with an f-string."
+    },
+    {
+      "id": "TRISU-ZTC-01/pos-sql-fstring-in-text",
+      "expect": "flag",
+      "result": "TP",
+      "known_gap": false,
+      "why": "Built text wrapped in text(); the wrapper adds no quoting."
+    },
+    {
+      "id": "TRISU-ZTC-01/pos-sql-name-from-constructor",
+      "expect": "flag",
+      "result": "TP",
+      "known_gap": false,
+      "why": "Table name passed in by whoever builds the object, never checked."
     },
     {
       "id": "TRISU-ZTC-01/pos-sql-table-from-self",
