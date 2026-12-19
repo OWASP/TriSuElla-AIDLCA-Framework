@@ -1,8 +1,9 @@
 # OWASP TriSuElla-AIDLCA: Threat Model and Security Architecture
 
-- Version: 0.1 (draft), 13 Dec 2026. Backlog item B-11.
-- Status of this document: **Designed**. A control is "Implemented" only where code exists on `main` or on a local patch branch, and that is named.
-- Baseline: `main` at f7801dc plus local branch `arch/p0-fixes` (patches 0004/0005, not pushed).
+- Version: 1.0, 19 Dec 2026 (v0.1 was 13 Dec 2026). Backlog item B-11.
+- Status of this document: **Designed**, proposed for maintainer approval. A control is "Implemented" only where code exists on `main` or on a local patch branch, and that is named. Nothing here is "Validated": that needs an independent test (ADR-0006).
+- Baseline: `main` at f7801dc plus local branches `arch/v3.5-architecture-hardening` (patches 0004 to 0018) and `arch/v3.6-robustness` (patches 0019 to 0037). None of it is merged yet.
+- What changed in v1.0: every finding re-checked against patches 0004 to 0037 (section 4); six new findings from the features built since v0.1, two of them reproduced on 19 Dec (section 4.1); component status brought up to date (sections 5 and 6); a residual-risk register (section 9).
 - Method: STRIDE per trust boundary, mapped to OWASP Top 10 for Agentic Applications 2026 (ASI01-ASI10), OWASP LLM Top 10 2025, and MITRE ATLAS release 2026.11 (technique names checked against `atlas-data/dist/v6/ATLAS-2026.11.yaml`, modified 27 Nov 2026).
 - Every finding marked **verified** was reproduced today with a throwaway temp directory and a dummy key string in AWS key format. No real secrets, no remote code.
 
@@ -60,7 +61,9 @@ flowchart LR
 - TB5: instruction files steer AI assistants (a prompt channel).
 - TB6/TB7: planned; design must make these explicit from the first slice.
 
-## 4. Verified findings (13 Dec 2026)
+## 4. Verified findings (13 Dec 2026, status as of 19 Dec)
+
+Status on 19 Dec: TM-01 to TM-07, TM-10, TM-12, TM-13 and TM-14 are fixed on local branches and covered by tests (132 tests on `arch/v3.6-robustness`). TM-09 is mitigated with a residual. TM-08 is designed (ADR-0020, proposed) and not built. TM-11 is partly fixed: SECURITY.md and CODEOWNERS exist (patch 0009); branch protection and required checks are still unconfirmed, and the response commitment in SECURITY.md waits on the maintainer.
 
 Update 13 Dec: TM-01 to TM-05 are fixed on local branch `arch/p0-fixes` (patch 0007) and TM-14 in patch 0010. Every rule the scanner emits now has a triggering test. Patch 0011 fixes TM-06 and TM-07 and adds time-boxed waivers; patch 0016 fixes TM-10. Patch 0019 mitigates TM-09 by reading the gate policy from the base branch, patch 0021 fixes TM-13 and patch 0022 fixes TM-12 (52 tests passing). Status: Implemented on local branches, not merged. TM-08 and TM-11 (drafted in 0009) are open.
 
@@ -76,10 +79,23 @@ Update 13 Dec: TM-01 to TM-05 are fixed on local branch `arch/p0-fixes` (patch 0
 | TM-08 | Instruction templates are a prompt channel into downstream AI assistants | Whoever changes rules or templates upstream steers assistants in every repo that copied them. Templates still say "338 checks" | Tampering (A3, A4) | ASI01 Agent Goal Hijack, ASI04; AML.T0051.001 Indirect prompt injection, AML.T0081 Modify AI Agent Configuration | Medium | CODEOWNERS on templates and rules, signed releases, version-pinned templates, review rule changes as code. **Designed in ADR-0020 (proposed):** signed tags, SHA256SUMS, template lock file and drift report | B-16 (existing), B-22 |
 | TM-09 | PR can weaken its own gate | On `pull_request`, a PR can add `--exclude-dir` to the workflow or edit `trisuella.config.yaml` in the same change | Tampering (A1) | ASI03 Identity and Privilege Abuse (process) | Medium | **Mitigated in patch 0019 (ADR-0018):** config and waivers read from the base branch on pull requests. Residual: a PR can still edit the workflow file; needs a required status check and CODEOWNERS | B-22 |
 | TM-10 | Config says blocking severities are CRITICAL/HIGH, but `audit` fails on any finding | `blocking_severities` is never read | Repudiation of policy intent (A1) | - | Low-Medium | Read the setting, or remove it and document fail-on-any; pairs with the waiver file (ADR-0010) | B-23. **Fixed in patch 0016:** read and tighten-only; dropping CRITICAL or HIGH fails the gate (not waivable). Patch 0032: MEDIUM and LOW findings are advisory unless the setting lists them, so the setting now matches what the gate does |
-| TM-11 | No vulnerability disclosure policy, no CODEOWNERS | No SECURITY.md or CODEOWNERS in the repo. Branch protection could not be read from here (HTTP 403) | Repudiation, Elevation (A6) | - | Medium | Add SECURITY.md with private advisory reporting; add CODEOWNERS; you confirm branch protection and required checks | B-24 |
+| TM-11 | No vulnerability disclosure policy, no CODEOWNERS | No SECURITY.md or CODEOWNERS in the repo. Branch protection could not be read from here (HTTP 403) | Repudiation, Elevation (A6) | - | Medium | Add SECURITY.md with private advisory reporting; add CODEOWNERS; you confirm branch protection and required checks. **Partly fixed in patch 0009:** SECURITY.md and `.github/CODEOWNERS` added. Open: branch protection, the gate as a required check, a second maintainer | B-24 |
 | TM-12 | `.claude/settings.local.json` committed | Local assistant permissions (two shell allow rules) in the public repo | Info disclosure (low) | - | Low | **Fixed in patch 0022:** file removed and ignored. It stays in git history; it holds no secret, so history is not rewritten | existing |
 | TM-13 | UI loads Google Fonts from a third party | No script loaded; privacy leak only | Info disclosure (low) | - | Low | **Fixed in patch 0021:** system fonts and a Content-Security-Policy that blocks all network loads | B-25 |
 | TM-14 | With `--target`, the scanner checked the target against the TriSuElla installation's own AI-BoM and config | `import anthropic` in a target with no BoM: PASSED (TriSuElla's own BoM declares Anthropic). A target BoM declaring OpenAI was ignored and `import openai` still failed | Spoofing of verdict (A1) | ASI04 | **High** | Read config and AI-BoM from the scanned repo | B-28 |
+
+### 4.1 New findings since v0.1 (19 Dec 2026)
+
+These come from the features built in patches 0011 to 0037. TM-15 and TM-16 were reproduced on 19 Dec in a temporary directory with harmless SQL; TM-17 was checked against the public PyPI index on 19 Dec.
+
+| ID | Finding | Evidence | STRIDE | Maps to | Severity | Recommended fix | Status |
+|---|---|---|---|---|---|---|---|
+| TM-15 | One waiver can cover a whole rule across the repository | A waiver for TRISU-ZTC-01 with `"path": "*"` waived CRITICAL SQL findings in `x.py` and `a/b/db.py`; the gate passed. `fnmatch` lets `*` match `/` | Tampering of verdict (A1) | ASI03 (process) | Medium | Reject a waiver whose path is only wildcards; for CRITICAL rules require a file path (and optionally `line`). Limits that already hold: base-branch policy (ADR-0018), 30 days, owner and reason, integrity findings and TRISU-ZTC-03 never waivable | **Open, decision needed** (tightens the gate; may break existing broad waivers) |
+| TM-16 | The SQL check trusts a quoting function by its name | A file that defines its own `quote_ident(x)` returning `x` unchanged passed TRISU-ZTC-01 (patch 0037) | Spoofing of verdict (A1) | LLM05:2025 Improper Output Handling (by analogy) | Low | Do not trust a quoting name that the same file defines; later, trust only names imported from psycopg, Django or SQLAlchemy | Open, small fix |
+| TM-17 | The package name is not registered on PyPI | `trisuella-cli` (the name in `pyproject.toml` on `main`) and `trisuella` both return 404 on pypi.org on 19 Dec. Docs install from source today, so nothing points users at PyPI yet | Spoofing, Tampering (A6, downstream) | ASI04; AML.T0010 AI Supply Chain Compromise | Medium; High once docs say `pip install trisuella-cli` | Register the name through a PyPI trusted publisher before the first release (ADR-0023); never publish install-by-name docs before that | **Waiting on maintainer** (PyPI account) |
+| TM-18 | Static checks see one function or one class at a time | 11 known gaps in the benchmark, for example SQL built in a helper function, a table name changed from outside its class, `child_process` loaded with dynamic `import()`. Each passes today | Spoofing of verdict (A1) | - | Medium (residual, by design) | Keep the gaps listed in `benchmark.md` and the CHANGELOG; never describe the scanner as complete; close gaps where a test shows real use | Accepted, tracked |
+| TM-19 | Fail-closed limits can stop delivery | Files over 5 MB, unreadable manifests and unparseable files block the gate (patches 0004, 0020, 0028) | Denial (A7) | - | Low | Intended. Teams exclude generated folders with `--exclude-dir`. Integrity findings are not waivable, so a waiver cannot hide a skipped file | Accepted |
+| TM-20 | Lowering a rule's severity in code would make it advisory, and no test would notice | Patch 0032 makes MEDIUM and LOW advisory. The benchmark scores rule IDs, not severity, so a change from CRITICAL to MEDIUM would still pass `--check` | Tampering of verdict (A1) | - | Low | Record each case's expected severity in the benchmark and fail `--check` when a blocking finding becomes advisory; CODEOWNERS already covers `solution/cli/` | Open, small fix |
 
 Positive controls confirmed today:
 - The scanner makes no network calls (`urllib` is imported but unused). Keep egress opt-in only.
@@ -92,13 +108,15 @@ Positive controls confirmed today:
 ### C1 Scanner
 - S: false PASS through evasion (TM-01, 02, 03). Regex scanning is bypassable by design; never market it as complete.
 - T: scanned content crafted to crash the parser. Mitigated by fail-closed (patch 0004).
-- R: no record of which rules ran and which files were skipped. Fix: emit run metadata (rules, skipped dirs, file counts) in SARIF `invocations` and OCSF (B-26, ADR-0017).
-- I: TM-04, TM-05.
-- D: huge or deeply nested files. Fix: file size cap and timeout per file (B-26).
+- R: no record of which rules ran and which files were skipped. **Built in patch 0023 (B-26):** SARIF `invocations` and OCSF carry the rule set, skipped folders, file counts and a hash of the policy files.
+- I: TM-04, TM-05 (fixed). Password findings are redacted the same way (patch 0036).
+- D: huge or deeply nested files. **Built in patch 0020 (B-26):** per-file and per-run limits; an oversized code file blocks as an incomplete scan (TM-19).
+- New since v0.1: waivers (TM-15), advisory severities (TM-20), one-function-at-a-time analysis (TM-16, TM-18).
 - E: none today (no code execution of scanned content; AST only). Must stay that way: never import or execute scanned code.
 
 ### C2 CI gate
-- T: TM-09; action supply chain mitigated by SHA pins (patch 0004).
+- T: TM-09; action supply chain mitigated by SHA pins (patch 0004). Gate policy and waivers come from the base branch on pull requests (patch 0019). Residual: a PR can still edit the workflow file itself until the gate is a required check and CODEOWNERS review is enforced.
+- T: release pipeline (ADR-0023, patch 0031) builds from a tag; publishing needs a PyPI trusted publisher that does not exist yet (TM-17). The claims check (patch 0034) stops docs from stating capabilities the code lacks.
 - I: TM-04 exposes secrets in public logs.
 - E: `pull-requests: write` removed (patch 0004). Keep `permissions` minimal per job.
 
@@ -138,11 +156,11 @@ Positive controls confirmed today:
 
 Five control planes, each with an owner ADR:
 
-1. **Supply chain plane**: pinned actions, pinned CLI package, signed releases, AI-BoM with model and tool digests. ADR-0007, ADR-0015. Status: partly Implemented (action pins on local branch).
-2. **Detection plane**: scanner with redaction, path-scoped skips, raw-line secret checks, run metadata, waivers with expiry. ADR-0010, ADR-0012. Status: In development (P0 patches), gaps TM-01..05 open.
+1. **Supply chain plane**: pinned actions, pinned CLI package, signed releases, AI-BoM with model and tool digests. ADR-0007, ADR-0015, ADR-0019, ADR-0021, ADR-0023. Status on 19 Dec: Implemented on local branches for action pins, model pinning in the AI-BoM and MCP config checks; release pipeline built but not usable until the PyPI name is registered (TM-17); signed releases Proposed (ADR-0020).
+2. **Detection plane**: scanner with redaction, path-scoped skips, raw-line secret checks, run metadata, waivers with expiry, base-branch policy, LLM and agent code checks, a labelled benchmark (162 cases, precision 0.98, recall 0.90). ADR-0010, ADR-0012, ADR-0018, ADR-0022. Status on 19 Dec: Implemented and tested on local branches; TM-01 to TM-05 fixed; open items TM-15, TM-16, TM-20.
 3. **Decision plane**: PDP with signed policy bundles and decision logs. ADR-0013. Status: Proposed.
 4. **Runtime plane**: agent gateway slices S1-S5 above. ADR-0014. Status: Proposed.
-5. **Evidence plane**: SARIF, OCSF, CycloneDX, signed bundles, verifier. ADR-0015, ADR-0017. Status: Designed.
+5. **Evidence plane**: SARIF, OCSF, CycloneDX, signed bundles, verifier. ADR-0015, ADR-0017. Status on 19 Dec: SARIF 2.1.0, OCSF 1.10.0 and CycloneDX 1.6 output Implemented and tested on local branches; signed bundles and the verifier Designed.
 
 Design rules that hold across all planes:
 - Fail closed on high-risk actions; fail open only for read-only, with logging.
@@ -165,9 +183,32 @@ Design rules that hold across all planes:
 | B-26 | Run metadata in SARIF/OCSF; file size cap and per-file timeout | P1 | C1 R/D |
 | B-27 | Model and tool digests in AI-BoM, verified by `shadow` | P1 | C4 T, ASI04 |
 | B-28 | Governance (config, AI-BoM) read from the scanned repo | P0 | TM-14 (built, patch 0010) |
+| B-29 | Reject wildcard-only waiver paths; require a file path for CRITICAL waivers | P1 | TM-15 (needs maintainer decision) |
+| B-30 | Do not trust a quoting function the scanned file defines itself | P2 | TM-16 |
+| B-31 | Register `trisuella-cli` on PyPI with a trusted publisher before the first release | P1 | TM-17 (maintainer action) |
+| B-32 | Benchmark records expected severity; `--check` fails when a blocking finding turns advisory | P2 | TM-20 |
+
+Status of B-19 to B-28 on 19 Dec: B-19, B-20, B-21, B-23, B-25, B-26, B-27 and B-28 are built on local branches. B-22 is built for the gate policy (patch 0019); CODEOWNERS exists, but rule and template integrity (ADR-0020) is not built. B-24 is partly built (TM-11).
 
 ## 8. Assumptions and limits
+
+- Everything marked built is on local branches that are not merged. Until the maintainer pushes and merges them, `main` still has TM-01 to TM-07 and TM-14.
 - Branch protection, required checks and org settings were not readable (HTTP 403); TM-09 and TM-11 depend on them.
 - Regex detection cannot be complete. The gate is one layer, not the assurance.
 - ATLAS changes monthly; IDs above are pinned to release 2026.11.
 - No dynamic testing of the planned v4.0 components; they don't exist yet.
+
+## 9. Residual-risk register (19 Dec 2026)
+
+Risks that remain after the local patches are merged. Owner is the maintainer unless stated.
+
+| Risk | From | Likelihood | Impact | Treatment | Next step |
+|---|---|---|---|---|---|
+| A PR edits the gate workflow and passes its own change | TM-09 | Medium | High (A1) | Reduce | Make the gate a required check; enforce CODEOWNERS review on `.github/` |
+| A compromised maintainer account changes rules or templates that steer assistants downstream | TM-08, TM-11 | Low | High (A3, A4, A6) | Reduce | Second maintainer; decide ADR-0020 (signing method, drift blocking) |
+| A broad waiver hides a CRITICAL rule for up to 30 days | TM-15 | Medium | Medium (A1) | Reduce | Decide B-29 |
+| Someone registers `trisuella-cli` on PyPI first | TM-17 | Low today, rising with adoption | High (downstream) | Avoid | Register the name (B-31) |
+| Evasion through patterns the scanner cannot see | TM-01 to TM-03 residual, TM-16, TM-18 | Medium | Medium (A1) | Accept and disclose | Keep the gap list current; close gaps shown by real use |
+| Gate blocks delivery on oversized or unreadable files | TM-19 | Low | Low (A7) | Accept | Document `--exclude-dir` in onboarding |
+| A severity change in code quietly turns a check advisory | TM-20 | Low | Medium (A1) | Reduce | B-32 |
+| Agent runtime threats (ASI01 to ASI10) | Section 5, C7 and C8 | Not yet exposed | High once built | Avoid by design | Build slices S1 to S5 only with the controls listed |

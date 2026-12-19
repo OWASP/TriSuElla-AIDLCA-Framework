@@ -87,8 +87,8 @@ From the threat model (`framework/architecture/threat-model.md`):
   line and then executed (Python), `child_process` imported under another
   name (JavaScript and TypeScript), and passwords written into code, config
   or `.env` files (TRISU-ZTC-01, ZTC-07, ZTC-03).
-- Architecture decision records ADR-0001 to ADR-0023, a threat model and a
-  security architecture.
+- Architecture decision records ADR-0001 to ADR-0023, and threat model 1.0
+  with a security architecture and a residual-risk register.
 
 ### Changed
 
