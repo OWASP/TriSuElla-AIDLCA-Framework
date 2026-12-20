@@ -1,0 +1,639 @@
+{
+  "about": "Which TriSuElla rules address each item of four AI threat and risk frameworks (ADR-0008). `rules` lists every mapped rule. Coverage is not stored: build_crosswalk.py works it out from the rules the scanner actually emits, so this file cannot claim more than the code does. `detects` says what the scanner checks today; `gap` says what no check covers. No item is marked fully covered: a static scanner can only ever cover part of a runtime threat.",
+  "sources": {
+    "ASI": "OWASP Top 10 for Agentic Applications 2026 (ASI01 to ASI10), published 9 Dec 2025",
+    "LLM": "OWASP Top 10 for LLM Applications 2025",
+    "ATLAS": "MITRE ATLAS release 2026.11 (all IDs and names checked against ATLAS-2026.11.yaml on 20 Dec 2026)",
+    "AIRMF": "NIST AI Risk Management Framework 1.0 (NIST AI 100-1), category level"
+  },
+  "frameworks": {
+    "ASI": [
+      {
+        "id": "ASI01",
+        "title": "Agent Goal Hijack",
+        "rules": [
+          "TRISU-SEC-02",
+          "TRISU-MCP-01",
+          "TRISU-MCP-04",
+          "TRISU-SEC-05"
+        ],
+        "detects": "User text built into a system prompt (SEC-02); MCP servers reached over plain HTTP, where tool definitions can be altered in transit (MCP-01)",
+        "gap": "Injected instructions in retrieved documents, tool output or web pages at run time"
+      },
+      {
+        "id": "ASI02",
+        "title": "Tool Misuse and Exploitation",
+        "rules": [
+          "TRISU-SEC-03",
+          "TRISU-ZTC-08",
+          "TRISU-MCP-02",
+          "TRISU-MCP-06"
+        ],
+        "detects": "Agent tools that hand the model a shell or interpreter (SEC-03); tools dispatched by name with no allow-list (ZTC-08); MCP servers given the whole disk or home folder (MCP-02)",
+        "gap": "Argument validation and human approval for destructive tools (MCP-06 is guidance only)"
+      },
+      {
+        "id": "ASI03",
+        "title": "Identity and Privilege Abuse",
+        "rules": [
+          "TRISU-ZTC-03",
+          "TRISU-SEC-01",
+          "TRISU-AIAM-01",
+          "TRISU-AIAM-02",
+          "TRISU-AIAM-03",
+          "TRISU-AIAM-05"
+        ],
+        "detects": "Credentials written into code, config, .env files and MCP env or headers (ZTC-03)",
+        "gap": "Workload identity, scoped and short-lived tokens, delegation chains (AIAM rules are guidance only)"
+      },
+      {
+        "id": "ASI04",
+        "title": "Agentic Supply Chain Vulnerabilities",
+        "rules": [
+          "TRISU-SEC-18",
+          "TRISU-OSS-01",
+          "TRISU-OSS-04",
+          "TRISU-OSS-05",
+          "TRISU-SHADOW-01",
+          "TRISU-SHADOW-02",
+          "TRISU-SHADOW-04"
+        ],
+        "detects": "trust_remote_code and unpinned hub revisions (SEC-18); unpinned packages, MCP servers and container images (OSS-01); typosquatted names (OSS-04); missing or malformed AI-BoM (OSS-05); AI libraries and models not declared or not approved in the AI-BoM (SHADOW-01, 02, 04)",
+        "gap": "Signed tool manifests and re-verification when a pinned tool changes (ADR-0020 is proposed)"
+      },
+      {
+        "id": "ASI05",
+        "title": "Unexpected Code Execution",
+        "rules": [
+          "TRISU-ZTC-05",
+          "TRISU-ZTC-07",
+          "TRISU-SEC-04",
+          "TRISU-SEC-06",
+          "TRISU-ZTC-01"
+        ],
+        "detects": "eval, exec and pickle-family loaders (ZTC-05); shell execution (ZTC-07); agent code run unsandboxed or in the host process (SEC-04); model output reaching eval, a shell, SQL or templates unchecked (SEC-06); SQL built from values (ZTC-01)",
+        "gap": "Sandbox strength at run time; code fetched or generated after deployment"
+      },
+      {
+        "id": "ASI06",
+        "title": "Memory and Context Poisoning",
+        "rules": [
+          "TRISU-DLIT-03",
+          "TRISU-SHADOW-06",
+          "TRISU-SEC-10",
+          "TRISU-DLIT-07",
+          "TRISU-LIFE-02",
+          "TRISU-SEC-11"
+        ],
+        "detects": "Vector store queries with no pre-retrieval filter (DLIT-03); vector stores and datasets not listed in the AI-BoM (SHADOW-06)",
+        "gap": "Write gating, provenance tags and expiry for agent memory (guidance only)"
+      },
+      {
+        "id": "ASI07",
+        "title": "Insecure Inter-Agent Communication",
+        "rules": [
+          "TRISU-SEC-21",
+          "TRISU-SEC-12",
+          "TRISU-AIAM-04"
+        ],
+        "detects": "",
+        "gap": "No check: message signing, mutual authentication and replay protection between agents"
+      },
+      {
+        "id": "ASI08",
+        "title": "Cascading Failures",
+        "rules": [
+          "TRISU-SEC-08",
+          "TRISU-MCP-05",
+          "TRISU-SEC-16",
+          "TRISU-SEC-17",
+          "TRISU-SEC-22"
+        ],
+        "detects": "Model calls with no output-token cap (SEC-08, advisory MEDIUM); agent loops with no practical step limit (MCP-05)",
+        "gap": "Budgets, circuit breakers and kill switches at run time (SEC-16, SEC-17 guidance only)"
+      },
+      {
+        "id": "ASI09",
+        "title": "Human-Agent Trust Exploitation",
+        "rules": [
+          "TRISU-SEC-05",
+          "TRISU-MCP-06",
+          "TRISU-EUAI-06",
+          "TRISU-EUAI-07"
+        ],
+        "detects": "",
+        "gap": "No check: provenance and confidence shown to approvers, approval design"
+      },
+      {
+        "id": "ASI10",
+        "title": "Rogue Agents",
+        "rules": [
+          "TRISU-SHADOW-01",
+          "TRISU-SHADOW-05",
+          "TRISU-SEC-16",
+          "TRISU-AIAM-01",
+          "TRISU-TOOL-04"
+        ],
+        "detects": "AI libraries in code that the AI-BoM does not declare (SHADOW-01)",
+        "gap": "Agent registry, attested configuration and a kill switch tied to identity (guidance only)"
+      }
+    ],
+    "LLM": [
+      {
+        "id": "LLM01",
+        "title": "Prompt Injection",
+        "rules": [
+          "TRISU-SEC-02",
+          "TRISU-MCP-04",
+          "TRISU-SEC-10"
+        ],
+        "detects": "User text built into a system prompt (SEC-02)",
+        "gap": "Indirect injection through documents, tools or retrieved content"
+      },
+      {
+        "id": "LLM02",
+        "title": "Sensitive Information Disclosure",
+        "rules": [
+          "TRISU-ZTC-03",
+          "TRISU-DLIT-02",
+          "TRISU-SEC-07",
+          "TRISU-DATA-02",
+          "TRISU-SEC-09",
+          "TRISU-SEC-13"
+        ],
+        "detects": "Credentials in code, config and text files, redacted in output (ZTC-03); raw production database dumps in the repository (DLIT-02)",
+        "gap": "PII in prompts, training data and model output"
+      },
+      {
+        "id": "LLM03",
+        "title": "Supply Chain",
+        "rules": [
+          "TRISU-SEC-18",
+          "TRISU-OSS-01",
+          "TRISU-OSS-03",
+          "TRISU-OSS-04",
+          "TRISU-OSS-05",
+          "TRISU-SHADOW-01",
+          "TRISU-SHADOW-02",
+          "TRISU-SHADOW-04"
+        ],
+        "detects": "Remote code at model load and unpinned hub revisions (SEC-18); lockfiles and pinning (OSS-01); licences (OSS-03); typosquatting (OSS-04); AI-BoM presence, declared and approved models (OSS-05, SHADOW-01, 02, 04)",
+        "gap": "Model provenance beyond a pinned version or digest; vulnerability advisories (OSS-02 guidance only)"
+      },
+      {
+        "id": "LLM04",
+        "title": "Data and Model Poisoning",
+        "rules": [
+          "TRISU-SHADOW-06",
+          "TRISU-LIFE-02",
+          "TRISU-DLIT-04",
+          "TRISU-DLIT-05"
+        ],
+        "detects": "Vector stores and datasets not listed in the AI-BoM (SHADOW-06)",
+        "gap": "Dataset provenance, lineage and integrity checks (guidance only)"
+      },
+      {
+        "id": "LLM05",
+        "title": "Improper Output Handling",
+        "rules": [
+          "TRISU-SEC-06",
+          "TRISU-ZTC-01",
+          "TRISU-ZTC-05"
+        ],
+        "detects": "Model output reaching eval, a shell, SQL or templates without schema validation (SEC-06); SQL built from values (ZTC-01); dynamic execution sinks (ZTC-05)",
+        "gap": "Output encoding for browsers and downstream systems outside Python and JavaScript"
+      },
+      {
+        "id": "LLM06",
+        "title": "Excessive Agency",
+        "rules": [
+          "TRISU-SEC-03",
+          "TRISU-SEC-04",
+          "TRISU-ZTC-08",
+          "TRISU-MCP-02",
+          "TRISU-MCP-03",
+          "TRISU-MCP-06"
+        ],
+        "detects": "Shell or interpreter tools (SEC-03); unsandboxed agent code (SEC-04); unconstrained tool dispatch (ZTC-08); broad MCP file access (MCP-02); privileged MCP containers (MCP-03)",
+        "gap": "Human approval for high-impact actions (MCP-06 guidance only)"
+      },
+      {
+        "id": "LLM07",
+        "title": "System Prompt Leakage",
+        "rules": [
+          "TRISU-ZTC-03",
+          "TRISU-TOOL-02"
+        ],
+        "detects": "Credentials written into prompt files or prompt strings (ZTC-03)",
+        "gap": "Business logic or access rules placed in system prompts"
+      },
+      {
+        "id": "LLM08",
+        "title": "Vector and Embedding Weaknesses",
+        "rules": [
+          "TRISU-DLIT-03",
+          "TRISU-SHADOW-06",
+          "TRISU-SEC-10"
+        ],
+        "detects": "Vector queries without a pre-retrieval filter (DLIT-03); uncatalogued vector stores (SHADOW-06)",
+        "gap": "Embedding inversion and cross-tenant leakage at run time"
+      },
+      {
+        "id": "LLM09",
+        "title": "Misinformation",
+        "rules": [
+          "TRISU-SEC-19",
+          "TRISU-AIRMF-05"
+        ],
+        "detects": "",
+        "gap": "No check: grounding, citation and hallucination controls are guidance only"
+      },
+      {
+        "id": "LLM10",
+        "title": "Unbounded Consumption",
+        "rules": [
+          "TRISU-SEC-08",
+          "TRISU-MCP-05"
+        ],
+        "detects": "Model calls with no output-token cap (SEC-08, advisory MEDIUM); unbounded agent loops (MCP-05)",
+        "gap": "Rate limits, quotas and cost budgets at run time"
+      }
+    ],
+    "ATLAS": [
+      {
+        "id": "AML.T0051",
+        "title": "LLM Prompt Injection",
+        "rules": [
+          "TRISU-SEC-02",
+          "TRISU-MCP-04"
+        ],
+        "detects": "User text built into a system prompt (SEC-02)",
+        "gap": "Injection at run time"
+      },
+      {
+        "id": "AML.T0051.001",
+        "title": "LLM Prompt Injection: Indirect",
+        "rules": [
+          "TRISU-MCP-04",
+          "TRISU-LIFE-02"
+        ],
+        "detects": "",
+        "gap": "No check: content that tools and retrieval return"
+      },
+      {
+        "id": "AML.T0053",
+        "title": "AI Agent Tool Invocation",
+        "rules": [
+          "TRISU-SEC-03",
+          "TRISU-ZTC-08",
+          "TRISU-MCP-06"
+        ],
+        "detects": "Shell or interpreter tools (SEC-03); tools dispatched by name with no allow-list (ZTC-08)",
+        "gap": "Approval for high-impact tools"
+      },
+      {
+        "id": "AML.T0055",
+        "title": "Unsecured Credentials",
+        "rules": [
+          "TRISU-ZTC-03"
+        ],
+        "detects": "Credentials in code, config, text and .env files (ZTC-03)",
+        "gap": "Credentials outside the repository"
+      },
+      {
+        "id": "AML.T0083",
+        "title": "Credentials from AI Agent Configuration",
+        "rules": [
+          "TRISU-ZTC-03",
+          "TRISU-AIAM-03"
+        ],
+        "detects": "Literal credentials in MCP client configs (ZTC-03)",
+        "gap": "Agent configs outside the repository"
+      },
+      {
+        "id": "AML.T0010",
+        "title": "Supply Chain Compromise",
+        "rules": [
+          "TRISU-OSS-01",
+          "TRISU-OSS-04",
+          "TRISU-SEC-18",
+          "TRISU-SHADOW-02"
+        ],
+        "detects": "Unpinned dependencies, typosquatting, remote code at model load, unapproved model suppliers",
+        "gap": "Compromise of a pinned version at its source"
+      },
+      {
+        "id": "AML.T0010.005",
+        "title": "Supply Chain Compromise: AI Agent Tool",
+        "rules": [
+          "TRISU-OSS-01",
+          "TRISU-MCP-01"
+        ],
+        "detects": "MCP servers run from unpinned packages or images (OSS-01) or reached over plain HTTP (MCP-01)",
+        "gap": "Tool manifest signing"
+      },
+      {
+        "id": "AML.T0109",
+        "title": "AI Supply Chain Rug Pull",
+        "rules": [
+          "TRISU-OSS-01"
+        ],
+        "detects": "MCP servers and images not pinned to an exact version or digest (OSS-01)",
+        "gap": "A pinned tool whose upstream owner changes behaviour later"
+      },
+      {
+        "id": "AML.T0110",
+        "title": "AI Agent Tool Poisoning",
+        "rules": [
+          "TRISU-MCP-01",
+          "TRISU-MCP-04"
+        ],
+        "detects": "Tool definitions fetched over plain HTTP (MCP-01)",
+        "gap": "Malicious text inside a tool's description"
+      },
+      {
+        "id": "AML.T0011.000",
+        "title": "Unsafe AI Artifacts",
+        "rules": [
+          "TRISU-ZTC-05",
+          "TRISU-SEC-18"
+        ],
+        "detects": "pickle-family and torch.load loaders (ZTC-05); trust_remote_code (SEC-18)",
+        "gap": "Malicious weights in safe formats"
+      },
+      {
+        "id": "AML.T0105",
+        "title": "Escape to Host",
+        "rules": [
+          "TRISU-SEC-04",
+          "TRISU-MCP-03"
+        ],
+        "detects": "Agent code in the host process (SEC-04); privileged or host-mounted MCP containers (MCP-03)",
+        "gap": "Sandbox escapes at run time"
+      },
+      {
+        "id": "AML.T0070",
+        "title": "RAG Poisoning",
+        "rules": [
+          "TRISU-SHADOW-06",
+          "TRISU-LIFE-02",
+          "TRISU-DLIT-04"
+        ],
+        "detects": "Uncatalogued vector stores and datasets (SHADOW-06)",
+        "gap": "Content checks on ingested documents"
+      },
+      {
+        "id": "AML.T0080",
+        "title": "AI Agent Context Poisoning",
+        "rules": [
+          "TRISU-SEC-10",
+          "TRISU-DLIT-07"
+        ],
+        "detects": "",
+        "gap": "No check: memory write gating and expiry"
+      },
+      {
+        "id": "AML.T0029",
+        "title": "Denial of AI Service",
+        "rules": [
+          "TRISU-SEC-08",
+          "TRISU-MCP-05"
+        ],
+        "detects": "No output-token cap (SEC-08, advisory); unbounded agent loops (MCP-05)",
+        "gap": "Rate limits at run time"
+      },
+      {
+        "id": "AML.T0034",
+        "title": "Cost Harvesting",
+        "rules": [
+          "TRISU-SEC-08",
+          "TRISU-MCP-05"
+        ],
+        "detects": "No output-token cap (SEC-08, advisory); unbounded agent loops (MCP-05)",
+        "gap": "Budgets and quotas"
+      },
+      {
+        "id": "AML.T0081",
+        "title": "Modify AI Agent Configuration",
+        "rules": [
+          "TRISU-TOOL-02"
+        ],
+        "detects": "",
+        "gap": "No check: rule and template integrity (ADR-0020 proposed)"
+      },
+      {
+        "id": "AML.T0118",
+        "title": "Autonomous AI Agent Communication",
+        "rules": [
+          "TRISU-SEC-21",
+          "TRISU-SEC-12"
+        ],
+        "detects": "",
+        "gap": "No check: inter-agent message security"
+      },
+      {
+        "id": "AML.T0103",
+        "title": "Deploy AI Agent",
+        "rules": [
+          "TRISU-SHADOW-01",
+          "TRISU-SHADOW-05"
+        ],
+        "detects": "AI libraries not declared in the AI-BoM (SHADOW-01)",
+        "gap": "Agents deployed outside the repository"
+      }
+    ],
+    "AIRMF": [
+      {
+        "id": "GOVERN 1",
+        "title": "Policies, processes and practices for AI risk are in place and implemented",
+        "rules": [
+          "TRISU-AIRMF-01"
+        ],
+        "detects": "",
+        "gap": "No rule check; a gate policy that can only be tightened supports it"
+      },
+      {
+        "id": "GOVERN 2",
+        "title": "Accountability structures, roles and training",
+        "rules": [
+          "TRISU-DLIT-08"
+        ],
+        "detects": "",
+        "gap": "No check: role ownership is guidance only"
+      },
+      {
+        "id": "GOVERN 3",
+        "title": "Workforce diversity, equity, inclusion and accessibility",
+        "rules": [],
+        "detects": "",
+        "gap": "Not covered by any rule"
+      },
+      {
+        "id": "GOVERN 4",
+        "title": "Culture that considers and communicates AI risk",
+        "rules": [],
+        "detects": "",
+        "gap": "Not covered by any rule"
+      },
+      {
+        "id": "GOVERN 5",
+        "title": "Engagement with relevant AI actors",
+        "rules": [],
+        "detects": "",
+        "gap": "Not covered by any rule"
+      },
+      {
+        "id": "GOVERN 6",
+        "title": "Third-party software, data and supply chain risks",
+        "rules": [
+          "TRISU-SHADOW-02",
+          "TRISU-OSS-03",
+          "TRISU-OSS-01"
+        ],
+        "detects": "Unapproved model suppliers (SHADOW-02); licences (OSS-03); pinning (OSS-01)",
+        "gap": "Contracts and supplier assessments"
+      },
+      {
+        "id": "MAP 1",
+        "title": "Context is established and understood",
+        "rules": [
+          "TRISU-AIRMF-02",
+          "TRISU-LIFE-01"
+        ],
+        "detects": "",
+        "gap": "No check: context and threat modelling are guidance only"
+      },
+      {
+        "id": "MAP 2",
+        "title": "AI system is categorised",
+        "rules": [
+          "TRISU-EUAI-01"
+        ],
+        "detects": "",
+        "gap": "No check: risk classification is guidance only"
+      },
+      {
+        "id": "MAP 3",
+        "title": "Capabilities, goals, benefits and costs are understood",
+        "rules": [],
+        "detects": "",
+        "gap": "Not covered by any rule"
+      },
+      {
+        "id": "MAP 4",
+        "title": "Risks and benefits mapped for all components, including third parties",
+        "rules": [
+          "TRISU-OSS-05",
+          "TRISU-SHADOW-01",
+          "TRISU-SHADOW-04",
+          "TRISU-SHADOW-06"
+        ],
+        "detects": "AI-BoM present and well formed (OSS-05); code reconciled against it (SHADOW-01); approval data (SHADOW-04); datasets and vector stores listed (SHADOW-06)",
+        "gap": "Risk ratings per component"
+      },
+      {
+        "id": "MAP 5",
+        "title": "Impacts on people, organisations and society are characterised",
+        "rules": [
+          "TRISU-DATA-07",
+          "TRISU-SEC-15"
+        ],
+        "detects": "",
+        "gap": "No check: impact and bias assessments are guidance only"
+      },
+      {
+        "id": "MEASURE 1",
+        "title": "Methods and metrics are identified and applied",
+        "rules": [
+          "TRISU-AIRMF-03",
+          "TRISU-SEC-20"
+        ],
+        "detects": "",
+        "gap": "No check for adopters (TriSuElla measures its own scanner with a benchmark)"
+      },
+      {
+        "id": "MEASURE 2",
+        "title": "AI systems are evaluated for trustworthy characteristics",
+        "rules": [
+          "TRISU-AIRMF-03",
+          "TRISU-AIRMF-06",
+          "TRISU-SEC-06",
+          "TRISU-ZTC-05"
+        ],
+        "detects": "Security part only (MEASURE 2.7): the code checks for output handling and dynamic execution (SEC-06, ZTC-05) among others",
+        "gap": "Fairness, validity, privacy and explainability measures"
+      },
+      {
+        "id": "MEASURE 3",
+        "title": "Identified AI risks are tracked over time",
+        "rules": [
+          "TRISU-LIFE-07"
+        ],
+        "detects": "",
+        "gap": "No rule check; SARIF and OCSF output and expiring waivers support tracking"
+      },
+      {
+        "id": "MEASURE 4",
+        "title": "Feedback on measurement efficacy",
+        "rules": [],
+        "detects": "",
+        "gap": "Not covered by any rule"
+      },
+      {
+        "id": "MANAGE 1",
+        "title": "AI risks are prioritised and responded to",
+        "rules": [
+          "TRISU-AIRMF-04"
+        ],
+        "detects": "",
+        "gap": "No rule check; blocking severities and owned waivers support it"
+      },
+      {
+        "id": "MANAGE 2",
+        "title": "Strategies to maximise benefits and minimise harm",
+        "rules": [
+          "TRISU-AIRMF-04",
+          "TRISU-SEC-16"
+        ],
+        "detects": "",
+        "gap": "No check: guidance only"
+      },
+      {
+        "id": "MANAGE 3",
+        "title": "Third-party AI risks are managed",
+        "rules": [
+          "TRISU-SEC-18",
+          "TRISU-OSS-01",
+          "TRISU-OSS-04",
+          "TRISU-SHADOW-02"
+        ],
+        "detects": "Remote code at model load, pinning, typosquatting, unapproved suppliers",
+        "gap": "Ongoing monitoring of suppliers"
+      },
+      {
+        "id": "MANAGE 4",
+        "title": "Risk treatment, response, recovery and communication are documented and monitored",
+        "rules": [
+          "TRISU-AIRMF-04",
+          "TRISU-SEC-17"
+        ],
+        "detects": "",
+        "gap": "No rule check; waivers record owner, reason and expiry"
+      }
+    ]
+  },
+  "not_mapped": [
+    {
+      "rule": "TRISU-SEC-14",
+      "reason": "Deepfake and liveness filters for biometric pipelines; no OWASP agentic or LLM item covers biometric input"
+    },
+    {
+      "rule": "TRISU-SEC-15",
+      "reason": "Bias and fairness audit; mapped to NIST AI RMF MAP 5, no OWASP agentic or LLM item covers fairness"
+    },
+    {
+      "rule": "TRISU-SEC-20",
+      "reason": "Annual independent audit; a governance control, mapped to NIST AI RMF MEASURE 1"
+    }
+  ]
+}

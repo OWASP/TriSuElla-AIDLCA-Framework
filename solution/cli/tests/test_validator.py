@@ -1302,6 +1302,62 @@ class ClaimsCheckTests(unittest.TestCase):
         self.assertEqual(out.returncode, 0, out.stdout[-2000:])
 
 
+class CrosswalkTests(unittest.TestCase):
+    """The AI threat crosswalk (ADR-0008) works out coverage from the scanner, never by hand."""
+    ROOT = HERE.parents[2]
+
+    @classmethod
+    def setUpClass(cls):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location(
+            "build_crosswalk", cls.ROOT / ".github" / "scripts" / "build_crosswalk.py")
+        cls.bc = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.bc)
+        cls.data = json.loads(cls.bc.DATA.read_text(encoding="utf-8"))
+        cls.emitted = cls.bc.emitted_rules()
+        cls.known = cls.bc.known_rules()
+
+    def _copy(self):
+        return json.loads(json.dumps(self.data))
+
+    def test_data_is_valid_and_page_is_current(self):
+        self.assertEqual(self.bc.validate(self.data, self.emitted, self.known), [])
+        out = subprocess.run([sys.executable, str(self.ROOT / ".github" / "scripts" / "build_crosswalk.py"), "--check"],
+                             capture_output=True, text=True)
+        self.assertEqual(out.returncode, 0, out.stdout[-2000:])
+
+    def test_all_ten_asi_and_llm_items_are_present(self):
+        self.assertEqual([e["id"] for e in self.data["frameworks"]["ASI"]], [f"ASI{i:02d}" for i in range(1, 11)])
+        self.assertEqual([e["id"] for e in self.data["frameworks"]["LLM"]], [f"LLM{i:02d}" for i in range(1, 11)])
+
+    def test_coverage_follows_the_scanner(self):
+        entry = {"rules": ["TRISU-SEC-02"], "detects": "x", "gap": "y"}
+        self.assertEqual(self.bc.coverage(entry, {"TRISU-SEC-02"}), "scanner (partial)")
+        self.assertEqual(self.bc.coverage(entry, set()), "guidance only")
+        self.assertEqual(self.bc.coverage({"rules": []}, set()), "none")
+        self.assertNotIn("full", self.bc.render(self.data, self.emitted).split("## Summary")[1])
+
+    def test_claiming_a_check_that_does_not_exist_fails(self):
+        data = self._copy()
+        asi07 = next(e for e in data["frameworks"]["ASI"] if e["id"] == "ASI07")
+        asi07["detects"] = "message signing"
+        self.assertTrue(any("ASI07" in e for e in self.bc.validate(data, self.emitted, self.known)))
+
+    def test_unknown_rule_and_bad_atlas_id_fail(self):
+        data = self._copy()
+        data["frameworks"]["LLM"][0]["rules"].append("TRISU-SEC-99")
+        data["frameworks"]["ATLAS"][0]["id"] = "T0051"
+        errors = self.bc.validate(data, self.emitted, self.known)
+        self.assertTrue(any("TRISU-SEC-99" in e for e in errors))
+        self.assertTrue(any("not an ATLAS technique ID" in e for e in errors))
+
+    def test_every_agent_rule_is_mapped_or_explained(self):
+        data = self._copy()
+        data["not_mapped"] = []
+        errors = self.bc.validate(data, self.emitted, self.known)
+        self.assertTrue(any("TRISU-SEC-14" in e for e in errors))
+
+
 class GapFixTests(unittest.TestCase):
     """Patch 0036: the three benchmark gaps closed (B-15 follow-up). Literals are split so the
     repo's own gate does not read this file as holding a password or a shell call."""

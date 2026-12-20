@@ -1,6 +1,8 @@
 # 🌐 TriSuElla Unified Crosswalk Matrix
 **Continuous Trust, Security, AI & Compliance Platform** | **Status**: Production Reference | **Version**: 3.4.0
 
+> For the AI threat frameworks (OWASP Agentic and LLM Top 10, MITRE ATLAS, NIST AI RMF), see [AI-Threat-Crosswalk.md](AI-Threat-Crosswalk.md): it is generated from the scanner code and shows what is checked, what is guidance only and what is not covered. This matrix lists where rules are intended to apply; it does not say which are checked.
+
 This crosswalk provides the comprehensive multi-framework mapping for the **OWASP-TriSuElla-AIDLCA** platform across its **9 Solution Layers**. It demonstrates how TriSuElla translates abstract standards into deterministic, automated software engineering and DevSecOps controls.
 
 ---

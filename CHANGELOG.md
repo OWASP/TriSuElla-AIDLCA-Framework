@@ -87,6 +87,11 @@ From the threat model (`framework/architecture/threat-model.md`):
   line and then executed (Python), `child_process` imported under another
   name (JavaScript and TypeScript), and passwords written into code, config
   or `.env` files (TRISU-ZTC-01, ZTC-07, ZTC-03).
+- AI threat crosswalk (ADR-0008): every OWASP Agentic and LLM Top 10 item,
+  18 MITRE ATLAS 2026.11 techniques and the 19 NIST AI RMF categories mapped
+  to rules, with what the scanner checks and what is not covered. Coverage is
+  computed from the scanner code, and CI fails if the page claims a check
+  that does not exist. See `framework/architecture/AI-Threat-Crosswalk.md`.
 - Architecture decision records ADR-0001 to ADR-0023, and threat model 1.0
   with a security architecture and a residual-risk register.
 

@@ -9,7 +9,7 @@ To respect intellectual property, copyright, and prevent repository bloat, third
 ## 🏛️ International Standards & Governance Baselines
 
 ### 1. Artificial Intelligence Governance & Risk Management
-- **NIST AI Risk Management Framework (AI RMF 1.0 / NIST SP 1270)**  
+- **NIST AI Risk Management Framework (AI RMF 1.0, NIST AI 100-1)**  
   *Publisher*: National Institute of Standards and Technology (NIST)  
   *URL*: [https://www.nist.gov/itl/ai-risk-management-framework](https://www.nist.gov/itl/ai-risk-management-framework)
 - **NIST Generative AI Profile (NIST AI 600-1)**  
