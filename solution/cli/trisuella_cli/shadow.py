@@ -6,6 +6,8 @@ Part of the trisuella_cli package; `trisu_validator.py` re-exports it for compat
 import re
 import ast
 
+from .core import SHADOW_KEY_PATTERNS  # noqa: F401  (kept importable from here)
+
 KNOWN_AI_LIBRARIES = {
     "openai": "OpenAI",
     "anthropic": "Anthropic",
@@ -42,14 +44,6 @@ SHADOW_ENDPOINT_PATTERNS = [
     (re.compile(r"""https?://api\.mistral\.ai[^\s"']*"""), "api.mistral.ai"),
     (re.compile(r"""https?://generativelanguage\.googleapis\.com[^\s"']*"""), "generativelanguage.googleapis.com"),
     (re.compile(r"""https?://api\.together\.xyz[^\s"']*"""), "api.together.xyz"),
-]
-
-SHADOW_KEY_PATTERNS = [
-    (re.compile(r"""\bsk-[a-zA-Z0-9]{24,}\b"""), "OpenAI Secret Key"),
-    (re.compile(r"""\bsk-ant-[a-zA-Z0-9_\-]{24,}\b"""), "Anthropic API Key"),
-    (re.compile(r"""\bAIzaSy[a-zA-Z0-9_\-]{33}\b"""), "Google AI API Key"),
-    (re.compile(r"""\bhf_[a-zA-Z0-9]{34}\b"""), "HuggingFace Access Token"),
-    (re.compile(r"""\bgsk_[a-zA-Z0-9]{40,}\b"""), "Groq API Key"),
 ]
 
 
