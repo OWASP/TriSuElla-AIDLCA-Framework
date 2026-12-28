@@ -103,6 +103,19 @@ def _docker_image_and_risks(args: list):
     return image, risks
 
 
+def _has_escaped_member(text: str, name: str) -> bool:
+    """True when a JSON member spelled with \\u escapes decodes to `name` (the file is not parsed)."""
+    if "\\u" not in text:
+        return False
+    for match in re.finditer(r'("(?:[^"\\\n]|\\.)*")\s*:', text):
+        try:
+            if "\\u" in match.group(1) and json.loads(match.group(1)) == name:
+                return True
+        except ValueError:
+            continue
+    return False
+
+
 def scan_mcp_config(fpath: Path, root_dir: Path) -> list:
     """Static checks on an MCP client config: pinned servers, scoped access, no literal secrets."""
     rel_path = str(fpath.relative_to(root_dir)) if fpath.is_relative_to(root_dir) else fpath.name
@@ -111,7 +124,7 @@ def scan_mcp_config(fpath: Path, root_dir: Path) -> list:
         text = fpath.read_text(encoding="utf-8", errors="replace")
     except OSError as err:
         return [_scan_incomplete(rel_path, err)]
-    if fpath.name not in MCP_CONFIG_NAMES and '"mcpServers"' not in text:
+    if fpath.name not in MCP_CONFIG_NAMES and '"mcpServers"' not in text and not _has_escaped_member(text, "mcpServers"):
         return []
     if oversized:  # padding a config must not hide it (callers cap the file size before this check)
         return [_scan_incomplete(rel_path, ValueError("MCP config is over the 1 MB parse limit"))]
