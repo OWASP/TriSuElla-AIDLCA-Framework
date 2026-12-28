@@ -31,6 +31,7 @@ Closes the commonest MCP supply-chain and credential mistakes at pull-request ti
 
 ## Performance
 JSON files are read only when their name matches or their text contains `mcpServers`, and only up to 1 MB.
+A larger MCP config is reported as an incomplete scan, which blocks and cannot be waived.
 
 ## Complexity
 About 200 lines and 9 tests. Rule coverage rises from 18 to 21 of 237.

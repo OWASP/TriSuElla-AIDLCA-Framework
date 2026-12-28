@@ -7,11 +7,11 @@ import re
 import ast
 from pathlib import Path
 
-from .core import (SECRET_PATTERNS, SENSITIVE_RULES, _strip_inline_comment, is_dotenv, is_placeholder,
+from .core import (SECRET_PATTERNS, SENSITIVE_RULES, SHADOW_KEY_PATTERNS, _strip_inline_comment, is_dotenv, is_placeholder,
                    password_literal, redacted)
 from .ztc import ASTSecurityScanner, AST_COVERED_PATTERNS, _scan_incomplete
 from .agentic import AgenticCodeScanner
-from .shadow import SHADOW_ENDPOINT_PATTERNS, SHADOW_KEY_PATTERNS, ShadowAIScanner
+from .shadow import SHADOW_ENDPOINT_PATTERNS, ShadowAIScanner
 
 
 # TRISU-ZTC-07: child_process bound to another name. `const cp = require('child_process')` or
@@ -142,7 +142,8 @@ def scan_file_for_ztc(fpath: Path, root_dir: Path) -> list:
                 if m and not (rule_id == "TRISU-ZTC-03" and is_placeholder(m.group(0))):
                     # Avoid duplicate if AST already flagged it on same line
                     if not any(f[0] == rel_path and f[1] == idx and f[3] == rule_id for f in findings):
-                        msg = redacted(desc) if sensitive else f"{desc}: {stripped[:60]}..."
+                        # Never quote the line: it may hold a credential as well as this finding.
+                        msg = redacted(desc) if sensitive else desc
                         findings.append((rel_path, idx, sev, rule_id, msg))
             # TRISU-ZTC-03: hardcoded password (raw line: a commented-out password still leaks)
             pw = password_literal(line, dotenv)
@@ -155,18 +156,23 @@ def scan_file_for_ztc(fpath: Path, root_dir: Path) -> list:
 
 
 def scan_file_for_secrets_only(fpath: Path, root_dir: Path) -> list:
-    """Credential patterns only, on every raw line. Used for prose/data files and for
+    """Credential checks only (keys, tokens and quoted passwords), on every raw line. Used for prose/data files and for
     governance data files that skip the code rules (ADR-0012, threat model TM-01..03)."""
     findings = []
     rel_path = str(fpath.relative_to(root_dir)) if fpath.is_relative_to(root_dir) else str(fpath)
+    dotenv = is_dotenv(fpath.name)
     # Streamed line by line, so a large lockfile or data file is checked without loading it whole.
     try:
         with fpath.open("r", encoding="utf-8", errors="ignore") as handle:
             for idx, line in enumerate(handle, 1):
-                for pattern, desc in SECRET_PATTERNS:
+                hit = False
+                for pattern, desc in SECRET_PATTERNS + SHADOW_KEY_PATTERNS:
                     m = pattern.search(line)
                     if m and not is_placeholder(m.group(0)):
+                        hit = True
                         findings.append((rel_path, idx, "CRITICAL", "TRISU-ZTC-03", redacted(desc)))
+                if not hit and password_literal(line, dotenv):
+                    findings.append((rel_path, idx, "CRITICAL", "TRISU-ZTC-03", redacted("Hardcoded Password Literal")))
     except OSError as err:
         return [_scan_incomplete(rel_path, err)]
     return findings
@@ -220,6 +226,9 @@ def scan_file_for_shadow_ai(fpath: Path, root_dir: Path, declared_assets: dict, 
                         "TRISU-SHADOW-01",
                         f"Shadow AI Ambient Credential Ingestion: {key_name} detected in source"
                     ))
+                    # The key itself is a leaked credential: a SHADOW-01 waiver must not clear it.
+                    if not is_placeholder(m.group(0)):
+                        findings.append((rel_path, idx, "CRITICAL", "TRISU-ZTC-03", redacted(f"Hardcoded {key_name}")))
     except OSError as err:
         findings.append(_scan_incomplete(rel_path, err))
 
