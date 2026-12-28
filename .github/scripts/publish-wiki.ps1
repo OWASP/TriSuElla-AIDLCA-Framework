@@ -61,7 +61,7 @@ function Publish-To-Wiki {
 
         Push-Location $TempDir
         & git config user.name "Bhaskar Puppala (PATEL)"
-        & git config user.email "bhaskar@trisuella.org"
+        & git config user.email "bhaskarpatelp2@gmail.com"
         & git add .
         $status = & git status --porcelain
         if (-not $status) {
