@@ -167,10 +167,10 @@ def scan_file_for_secrets_only(fpath: Path, root_dir: Path) -> list:
             for idx, line in enumerate(handle, 1):
                 hit = False
                 for pattern, desc in SECRET_PATTERNS + SHADOW_KEY_PATTERNS:
-                    m = pattern.search(line)
-                    if m and not is_placeholder(m.group(0)):
+                    if any(not is_placeholder(m.group(0)) for m in pattern.finditer(line)):
                         hit = True
                         findings.append((rel_path, idx, "CRITICAL", "TRISU-ZTC-03", redacted(desc)))
+                        break
                 if not hit and password_literal(line, dotenv):
                     findings.append((rel_path, idx, "CRITICAL", "TRISU-ZTC-03", redacted("Hardcoded Password Literal")))
     except OSError as err:
@@ -227,7 +227,7 @@ def scan_file_for_shadow_ai(fpath: Path, root_dir: Path, declared_assets: dict, 
                         f"Shadow AI Ambient Credential Ingestion: {key_name} detected in source"
                     ))
                     # The key itself is a leaked credential: a SHADOW-01 waiver must not clear it.
-                    if not is_placeholder(m.group(0)):
+                    if any(not is_placeholder(k.group(0)) for k in pattern.finditer(line)):
                         findings.append((rel_path, idx, "CRITICAL", "TRISU-ZTC-03", redacted(f"Hardcoded {key_name}")))
     except OSError as err:
         findings.append(_scan_incomplete(rel_path, err))
