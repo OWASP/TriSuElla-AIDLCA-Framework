@@ -22,7 +22,7 @@ Please check that the issue still exists in the latest release or on the main br
 
 ## What to expect
 
-- We aim to acknowledge a report within 5 working days.
+- We will acknowledge a report as soon as we are able to. We cannot promise a fixed response time.
 - We will agree a fix and disclosure date with you. Our default is to publish an advisory once a fixed release is available.
 - We credit reporters in the advisory unless you ask us not to.
 
