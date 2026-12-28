@@ -13,10 +13,10 @@ from .core import (  # noqa: F401
     BOM_REL, CONFIG_REL, Colors, DEFAULT_EXCLUDE_DIRS, MASTER_RULES_REL, TEMPLATES_REL,
     VERSION, _DATA_FILE_NAMES, SELF_PATHS, _report_skipped, _report_waived, apply_waivers,
     find_framework_root, is_scannable, is_secret_only_scannable, is_self_or_data_file, locate,
-    outside_root, report_policy_source,
+    mask_secrets, outside_root, report_policy_source,
 )
 from .config import gate_policy_findings, get_declared_ai_assets, load_trisuella_config, split_blocking
-from .ztc import oversize_finding
+from .ztc import oversize_finding, walk_error_recorder
 from .filescan import scan_file_for_secrets_only, scan_file_for_shadow_ai, scan_file_for_ztc
 from .oss import audit_dependency_manifest, find_dependency_manifests
 from .modelpin import model_pin_findings
@@ -101,7 +101,7 @@ def cmd_oss(root_dir: Path, target_dir: Path = None, sarif_file: str = None, ocs
     
     findings = []
     
-    manifests = find_dependency_manifests(search_path)
+    manifests = find_dependency_manifests(search_path, findings)
     print(f"  Dependency manifests found: {len(manifests)}")
     if not manifests:
         print(f"  {Colors.YELLOW}No dependency manifests (requirements*.txt, pyproject.toml, Pipfile, package.json) found; "
@@ -190,7 +190,7 @@ def cmd_audit(root_dir: Path, target_dir: Path = None, sarif_file: str = None, e
         for line_num, line in enumerate(content.splitlines(), start=1):
             for tag in blocking_tags:
                 if f"[{tag}]" in line and any(k in line.lower() for k in ["open", "unresolved", "failing", "blocker"]):
-                    open_findings.append((fpath.name, line_num, tag, f"TRISU-SEC-{tag}", line.strip()))
+                    open_findings.append((fpath.name, line_num, tag, f"TRISU-SEC-{tag}", mask_secrets(line.strip())))
 
     # 2. Static Zero Trust Code (ZTC) & Secret Scanning
     print(f"\n{Colors.BOLD}[*] Running hybrid AST & static Zero Trust Code (ZTC) scanning...{Colors.RESET}")
@@ -204,8 +204,8 @@ def cmd_audit(root_dir: Path, target_dir: Path = None, sarif_file: str = None, e
     exclude_dirs = set(DEFAULT_EXCLUDE_DIRS) | set(extra_exclude or ())
     skipped_dirs = set()
     open_findings.extend(gate_policy_findings(config))
-    
-    for root, dirs, files in os.walk(search_path):
+
+    for root, dirs, files in os.walk(search_path, onerror=walk_error_recorder(search_path, open_findings)):
         skipped_dirs.update(d for d in dirs if d in exclude_dirs)
         dirs[:] = [d for d in dirs if d not in exclude_dirs]
         for fname in files:
@@ -236,7 +236,9 @@ def cmd_audit(root_dir: Path, target_dir: Path = None, sarif_file: str = None, e
                 open_findings.extend(f_findings)
                 # Shadow AI & Code-to-BOM scanning
                 s_findings = scan_file_for_shadow_ai(fpath, search_path, declared_assets, config)
-                open_findings.extend(s_findings)
+                # A provider key can match a general key pattern too: report the credential once per line.
+                leaked = {f[1] for f in f_findings if f[3] == "TRISU-ZTC-03"}
+                open_findings.extend(f for f in s_findings if f[3] != "TRISU-ZTC-03" or f[1] not in leaked)
 
     _report_skipped(skipped_dirs)
     open_findings = list(dict.fromkeys(open_findings))
@@ -326,7 +328,7 @@ def cmd_shadow(root_dir: Path, target_dir: Path = None, sarif_file: str = None, 
     print(f"\n  {Colors.BLUE}--> Running Code-to-BOM Reconciliation & Egress Scanner (TRISU-SHADOW-01/03/05/06)...{Colors.RESET}")
     exclude_dirs = set(DEFAULT_EXCLUDE_DIRS) | set(extra_exclude or ())
     skipped_dirs = set()
-    for root, dirs, files in os.walk(search_path):
+    for root, dirs, files in os.walk(search_path, onerror=walk_error_recorder(search_path, findings)):
         skipped_dirs.update(d for d in dirs if d in exclude_dirs)
         dirs[:] = [d for d in dirs if d not in exclude_dirs]
         for fname in files:
@@ -394,8 +396,12 @@ def cmd_init(target_dir: Path, framework_dir: Path = None, force: bool = False) 
         (".github/workflows/trisuella-gate.yml", target_dir / ".github" / "workflows" / "trisuella-gate.yml"),
     ]
 
+    # The state file and audit trail are only created when absent, but a dangling symlink also
+    # looks absent, so they get the same check.
+    state_file = target_dir / "TRISUELLA-AIDLCA-state.md"
+    audit_file = target_dir / "audit.md"
     target_real = target_dir.resolve()
-    links = [d for _, d in files_to_copy if d.is_symlink()
+    links = [d for d in [d for _, d in files_to_copy] + [state_file, audit_file] if d.is_symlink()
              or not d.parent.resolve().is_relative_to(target_real)]
     if links:
         print(f"{Colors.RED}Refusing to write through a symlink or outside the target (fail-closed):{Colors.RESET}")
@@ -420,7 +426,6 @@ def cmd_init(target_dir: Path, framework_dir: Path = None, force: bool = False) 
         else:
             print(f"  {Colors.YELLOW}!{Colors.RESET} Template source not found: {src_rel}")
 
-    state_file = target_dir / "TRISUELLA-AIDLCA-state.md"
     if not state_file.exists():
         state_file.write_text(f"""# Project Governance State
 Framework: TRISUELLA-AIDLCA v{VERSION}
@@ -430,7 +435,6 @@ Last Audit: Clean
 """, encoding="utf-8")
         print(f"  {Colors.GREEN}✓{Colors.RESET} Created: TRISUELLA-AIDLCA-state.md")
 
-    audit_file = target_dir / "audit.md"
     if not audit_file.exists():
         audit_file.write_text(f"""# Security Audit Trail (TRISUELLA-AIDLCA v{VERSION})
 | Timestamp | Phase | Reviewer | Severity | Description | Status |
