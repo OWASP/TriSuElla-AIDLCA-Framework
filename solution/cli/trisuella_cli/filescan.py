@@ -122,6 +122,10 @@ def scan_file_for_ztc(fpath: Path, root_dir: Path) -> list:
         (re.compile(r"""\b\d{3}-\d{2}-\d{4}\b"""), "CRITICAL", "TRISU-DLIT-02", "Unmasked Production SSN Pattern in Non-Prod File"),
         (re.compile(r"""\b(?:4[0-9]{12}(?:[0-9]{3})?|5[1-5][0-9]{14}|3[47][0-9]{13})\b"""), "CRITICAL", "TRISU-DLIT-02", "Unmasked Payment Card (PAN) in Non-Prod File"),
     ]
+    ztc_patterns.extend(
+        (pattern, "CRITICAL", "TRISU-ZTC-03", f"Exposed {key_name}")
+        for pattern, key_name in SHADOW_KEY_PATTERNS
+    )
 
     try:
         text = fpath.read_text(encoding="utf-8", errors="ignore")

@@ -12,8 +12,11 @@ import sys
 import tempfile
 import json
 import unittest
+import contextlib
+import io
 from datetime import date, timedelta
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 CLI = HERE.parent / "trisu_validator.py"
@@ -22,6 +25,7 @@ AWS_KEY = "AKIA" + "IOSFODNN7EXAMPLE"   # built at run time: no key-shaped liter
 
 sys.path.insert(0, str(HERE.parent))
 import trisu_validator as tv  # noqa: E402
+from trisuella_cli import commands as command_module  # noqa: E402
 
 
 def run(*args):
@@ -87,6 +91,41 @@ class DetectionTests(unittest.TestCase):
             code, out = run("audit", "--target", tmp)
             self.assertEqual(code, 0, out)
 
+    def test_model_revision_must_resolve_to_full_commit_sha(self):
+        def findings(source):
+            with tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "model.py"
+                path.write_text(source, encoding="utf-8")
+                return [finding for finding in tv.scan_file_for_ztc(path, Path(tmp))
+                        if finding[3] == "TRISU-SEC-18"]
+
+        sha = "0123456789abcdef0123456789abcdef01234567"
+        valid_sources = (
+            f'AutoModel.from_pretrained("acme/model", revision="{sha}")\n',
+            f'REV = "{sha}"\nAutoModel.from_pretrained("acme/model", revision=REV)\n',
+        )
+        for source in valid_sources:
+            with self.subTest(source=source):
+                self.assertEqual(findings(source), [])
+
+        invalid_sources = (
+            'AutoModel.from_pretrained("acme/model", revision="main")\n',
+            'AutoModel.from_pretrained("acme/model", revision="v1.2.3")\n',
+            'AutoModel.from_pretrained("acme/model", revision=None)\n',
+            'REV = None\nAutoModel.from_pretrained("acme/model", revision=REV)\n',
+            'REV = "main"\nAutoModel.from_pretrained("acme/model", revision=REV)\n',
+            'AutoModel.from_pretrained("acme/model", revision=UNKNOWN)\n',
+            'REV = resolve_revision()\nAutoModel.from_pretrained("acme/model", revision=REV)\n',
+            f'REV = "{sha}"\ndef load(REV):\n    AutoModel.from_pretrained("acme/model", revision=REV)\n',
+            f'REV = "{sha}"\ndef load():\n    REV = "main"\n    AutoModel.from_pretrained("acme/model", revision=REV)\n',
+            f'REV = "{sha}"\ndef load():\n    import external as REV\n    AutoModel.from_pretrained("acme/model", revision=REV)\n',
+            f'REV = "{sha}"\ndef load():\n    from external import revision as REV\n    AutoModel.from_pretrained("acme/model", revision=REV)\n',
+            f'REV = "{sha}"\nimport external as REV\nAutoModel.from_pretrained("acme/model", revision=REV)\n',
+        )
+        for source in invalid_sources:
+            with self.subTest(source=source):
+                self.assertEqual(len(findings(source)), 1)
+
     def test_unparseable_file_is_reported_not_skipped(self):
         with tempfile.TemporaryDirectory() as tmp:
             place(tmp, "syntax_error.py.txt", "src/broken.py")
@@ -129,6 +168,75 @@ class DetectionTests(unittest.TestCase):
             place(tmp, "clean.py.txt", "src/ok.py")
             code, out = run("audit", "--target", tmp)
             self.assertEqual(code, 0, out)
+
+
+class FilescanReviewRegressionTests(unittest.TestCase):
+    def test_non_sensitive_findings_do_not_include_source_snippets(self):
+        line = "requests.get(url, verify=False) # customer-private-note"
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "client.py"
+            path.write_text(line + "\n", encoding="utf-8")
+            findings = tv.scan_file_for_ztc(path, Path(tmp))
+
+        finding = next(f for f in findings if f[3] == "TRISU-ZTC-01")
+        self.assertEqual(finding[4], "Insecure TLS Verification Bypass (verify=False)")
+        self.assertNotIn("customer-private-note", finding[4])
+
+    def test_provider_credentials_get_non_waivable_ztc_finding(self):
+        credential = "sk-" + "Ab9" * 8
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "provider.ts"
+            path.write_text(f"provider_key = '{credential}'\n", encoding="utf-8")
+            findings = tv.scan_file_for_ztc(path, Path(tmp))
+
+        provider_findings = [f for f in findings if f[3] == "TRISU-ZTC-03"]
+        self.assertEqual(len(provider_findings), 1)
+        self.assertIn("value redacted", provider_findings[0][4])
+        self.assertNotIn(credential, provider_findings[0][4])
+        self.assertIn("TRISU-ZTC-03", tv.NON_WAIVABLE_RULES)
+
+    def test_shadow_provider_credentials_also_get_ztc_finding(self):
+        credential = "sk-" + "Q7v" * 8
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "provider.txt"
+            path.write_text(f"token = '{credential}'\n", encoding="utf-8")
+            findings = tv.scan_file_for_shadow_ai(
+                path, Path(tmp),
+                {"suppliers": [], "models": [], "datasets": []},
+                {"shadow_ai_governance": {}},
+            )
+
+        rules = {f[3] for f in findings}
+        self.assertIn("TRISU-SHADOW-01", rules)
+        self.assertIn("TRISU-ZTC-03", rules)
+        self.assertNotIn("TRISU-SHADOW-01", tv.NON_WAIVABLE_RULES)
+        self.assertTrue(all("value redacted" in f[4] for f in findings))
+        self.assertTrue(all(credential not in f[4] for f in findings))
+
+    def test_prose_scans_provider_keys_and_passwords_but_ignores_placeholders(self):
+        credential = "sk-" + "R4m" * 8
+        fixture_value = "Tr0ub4dor" + "-2026x"
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            prose = root / "setup.md"
+            prose.write_text(
+                f"provider token: '{credential}'\n{'pass' + 'word'} = '{fixture_value}'\n",
+                encoding="utf-8",
+            )
+            findings = tv.scan_file_for_secrets_only(prose, root)
+
+            placeholders = root / "example.txt"
+            placeholders.write_text(
+                f"provider token: 'sk-{'x' * 24}'\npassword = 'changeme123'\n",
+                encoding="utf-8",
+            )
+            placeholder_findings = tv.scan_file_for_secrets_only(placeholders, root)
+
+        self.assertEqual(len(findings), 2)
+        self.assertTrue(all(f[3] == "TRISU-ZTC-03" for f in findings))
+        self.assertTrue(all("value redacted" in f[4] for f in findings))
+        self.assertTrue(all(credential not in f[4] and fixture_value not in f[4] for f in findings))
+        self.assertEqual(placeholder_findings, [])
 
 
 # Agentic samples. Sinks are split with + so this file passes the repository's own audit.
@@ -659,6 +767,28 @@ class InitTests(unittest.TestCase):
             self.assertEqual(code, 1, out)
             self.assertEqual(victim.read_text(encoding="utf-8"), "keep\n")
 
+    def test_init_preserves_existing_governance_files_without_force(self):
+        for name in ("TRISUELLA-AIDLCA-state.md", "audit.md"):
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as tmp:
+                existing = Path(tmp) / name
+                existing.write_text("existing governance data\n", encoding="utf-8")
+                code, out = run("init", "--target", tmp)
+                self.assertEqual(code, 0, out)
+                self.assertEqual(existing.read_text(encoding="utf-8"), "existing governance data\n")
+                self.assertTrue((Path(tmp) / ".cursorrules").exists())
+
+    def test_init_refuses_symlinked_governance_files_before_writing(self):
+        for name in ("TRISUELLA-AIDLCA-state.md", "audit.md"):
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as outside, \
+                    tempfile.TemporaryDirectory() as tmp:
+                victim = Path(outside) / "victim.txt"
+                victim.write_text("keep\n", encoding="utf-8")
+                symlink_or_skip(self, Path(tmp) / name, victim)
+                code, out = run("init", "--target", tmp, "--force")
+                self.assertEqual(code, 1, out)
+                self.assertEqual(victim.read_text(encoding="utf-8"), "keep\n")
+                self.assertFalse((Path(tmp) / ".cursorrules").exists())
+
     def test_templates_do_not_call_a_path_missing_from_adopting_repos(self):
         templates = HERE.parent.parent / "templates"
         for rel in (".pre-commit-config.yaml", ".github/workflows/trisuella-gate.yml"):
@@ -873,6 +1003,25 @@ class McpConfigTests(unittest.TestCase):
             self.assertEqual(code, 1, out)
             self.assertIn("Scan incomplete", out)
 
+    def test_oversized_recognized_mcp_config_is_not_waivable(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            write_model_bom(tmp)
+            (Path(tmp) / ".mcp.json").write_text(" " * (1024 * 1024 + 1024), encoding="utf-8")
+            write_waivers(tmp, waiver(rule="TRISU-ZTC-04", path=".mcp.json"))
+            code, out = run("shadow", "--target", tmp)
+            self.assertEqual(code, 1, out)
+            self.assertIn("Scan incomplete", out)
+            self.assertIn("TRISU-ZTC-04", out)
+            self.assertIn("parse limit", out)
+            self.assertNotIn("finding(s) waived", out)
+
+    def test_unrelated_oversized_json_remains_bounded_and_unreported(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            write_model_bom(tmp)
+            (Path(tmp) / "package-data.json").write_text(" " * (1024 * 1024 + 1024), encoding="utf-8")
+            code, out = run("shadow", "--target", tmp)
+            self.assertEqual(code, 0, out)
+
     def test_unrelated_json_is_ignored(self):
         with tempfile.TemporaryDirectory() as tmp:
             write_model_bom(tmp)
@@ -1009,6 +1158,22 @@ class OssManifestTests(unittest.TestCase):
             self.assertEqual(code, 1, f"{name}: {out}")
             self.assertIn("Scan incomplete", out)
 
+    def test_discovery_errors_reach_oss_as_blocking_scan_integrity_findings(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            failed_dir = Path(tmp) / "src"
+
+            def failed_walk(path, onerror=None):
+                onerror(PermissionError(13, "permission denied", str(failed_dir)))
+                return iter(())
+
+            output = io.StringIO()
+            with mock.patch.object(command_module.os, "walk", side_effect=failed_walk), \
+                    contextlib.redirect_stdout(output):
+                code = command_module.cmd_oss(Path(tmp), Path(tmp))
+            self.assertEqual(code, 1, output.getvalue())
+            self.assertIn("Scan incomplete", output.getvalue())
+            self.assertIn("src", output.getvalue())
+
     def test_requirements_options_and_markers(self):
         code, out = self.oss({"requirements.txt": (
             "--index-url https://pypi.org/simple\n-r base.txt\n-c constraints.txt\n"
@@ -1043,6 +1208,27 @@ class OssManifestTests(unittest.TestCase):
         code, out = self.oss({"node_modules/x/package.json": '{"name": "x", "dependencies": {"a": "1"}}',
                               ".venv/lib/requirements.txt": "requests\n"})
         self.assertEqual(code, 0, out)
+
+
+class TraversalIntegrityTests(unittest.TestCase):
+    def test_audit_and_shadow_block_on_nonwaivable_traversal_errors(self):
+        for command in (command_module.cmd_audit, command_module.cmd_shadow):
+            with self.subTest(command=command.__name__), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                failed_dir = root / "src"
+                write_waivers(root, waiver(rule="TRISU-ZTC-04", path="src"))
+
+                def failed_walk(path, onerror=None):
+                    onerror(PermissionError(13, "permission denied", str(failed_dir)))
+                    return iter(())
+
+                output = io.StringIO()
+                with mock.patch.object(command_module.os, "walk", side_effect=failed_walk), \
+                        contextlib.redirect_stdout(output):
+                    code = command(root, root)
+                self.assertEqual(code, 1, output.getvalue())
+                self.assertIn("Scan incomplete", output.getvalue())
+                self.assertNotIn("finding(s) waived", output.getvalue())
 
 
 class FailOpenHandlerTests(unittest.TestCase):
@@ -1455,6 +1641,8 @@ class SafeIdentifierTests(unittest.TestCase):
         "psycopg composed": "from psycopg import sql\ndef f(cur, t):\n"
                             "    cur.execute(sql.SQL(\"SELECT * FROM {}\").format(sql.Identifier(t)))\n",
         "fixed mapping": "TABLES = {\"a\": \"alpha\"}\ndef f(cur, k):\n    cur.execute(f\"SELECT * FROM {TABLES[k]}\")\n",
+        "lowercase fixed mapping": "tables = {\"a\": \"alpha\"}\ndef f(cur, k):\n"
+                                  "    cur.execute(f\"SELECT * FROM {tables[k]}\")\n",
         "mapping in a variable": "TABLES = {\"a\": \"alpha\"}\ndef f(cur, k):\n    t = TABLES.get(k)\n"
                                  "    cur.execute(f\"SELECT * FROM {t}\")\n",
         "checked against a set": "ALLOWED = {\"a\", \"b\"}\ndef f(cur, t):\n    if t not in ALLOWED:\n"
@@ -1486,6 +1674,45 @@ class SafeIdentifierTests(unittest.TestCase):
         "URL quoting is not SQL quoting": "def f(cur, t):\n    cur.execute(f\"SELECT * FROM {quote(t)}\")\n",
         "lookup with a caller default": "TABLES = {\"a\": \"b\"}\ndef f(cur, k, d):\n"
                                         "    cur.execute(f\"SELECT * FROM {TABLES.get(k, d)}\")\n",
+        "uppercase dynamic collection": "ALLOWED = load_allowed()\ndef f(cur, t):\n"
+                                        "    if t not in ALLOWED:\n        raise ValueError(t)\n"
+                                        "    cur.execute(f\"SELECT * FROM {t}\")\n",
+        "local dynamic collection": "def f(cur, t):\n    ALLOWED = load_allowed()\n"
+                                    "    if t not in ALLOWED:\n        raise ValueError(t)\n"
+                                    "    cur.execute(f\"SELECT * FROM {t}\")\n",
+        "parameter shadows fixed collection": "ALLOWED = {\"a\", \"b\"}\ndef f(cur, t, ALLOWED):\n"
+                                              "    if t not in ALLOWED:\n        raise ValueError(t)\n"
+                                              "    cur.execute(f\"SELECT * FROM {t}\")\n",
+        "unsafe collection rebinding": "ALLOWED = {\"a\", \"b\"}\nALLOWED = load_allowed()\n"
+                                       "def f(cur, t):\n    if t not in ALLOWED:\n"
+                                       "        raise ValueError(t)\n    cur.execute(f\"SELECT * FROM {t}\")\n",
+        "subscript mutation of fixed mapping": "TABLES = {\"x\": \"safe\"}\nTABLES[\"x\"] = user_input\n"
+                                               "def f(cur, k):\n"
+                                               "    cur.execute(f\"SELECT * FROM {TABLES[k]}\")\n",
+        "subscript deletion from fixed mapping": "TABLES = {\"x\": \"safe\"}\ndel TABLES[\"x\"]\n"
+                                                  "def f(cur, k):\n"
+                                                  "    cur.execute(f\"SELECT * FROM {TABLES[k]}\")\n",
+        "subscript mutation of inherited mapping": "TABLES = {\"x\": \"safe\"}\n"
+                                                   "def f(cur, k, value):\n"
+                                                   "    TABLES[\"x\"] = value\n"
+                                                   "    cur.execute(f\"SELECT * FROM {TABLES[k]}\")\n",
+        "mutation through collection alias": "TABLES = {\"x\": \"safe\"}\nALIASES = TABLES\n"
+                                             "ALIASES[\"x\"] = user_input\n"
+                                             "def f(cur, k):\n"
+                                             "    cur.execute(f\"SELECT * FROM {TABLES[k]}\")\n",
+        "mutation through local alias": "TABLES = {\"x\": \"safe\"}\n"
+                                        "def f(cur, k, value):\n"
+                                        "    alias = TABLES\n"
+                                        "    alias[\"x\"] = value\n"
+                                        "    cur.execute(f\"SELECT * FROM {TABLES[k]}\")\n",
+        "method mutation of inherited mapping": "TABLES = {\"x\": \"safe\"}\n"
+                                                "def f(cur, k, value):\n"
+                                                "    TABLES.update({\"x\": value})\n"
+                                                "    cur.execute(f\"SELECT * FROM {TABLES[k]}\")\n",
+        "validated name rebound": "def f(cur, t):\n"
+                                  "    if not t.isidentifier():\n        raise ValueError(t)\n"
+                                  "    t = get_user_input()\n"
+                                  "    cur.execute(f\"SELECT * FROM {t}\")\n",
         "parameter shadows a constant": "table = \"users\"\ndef f(cur, table):\n"
                                         "    cur.execute(f\"SELECT * FROM {table}\")\n",
         "constant changed by a function": "TABLE = \"users\"\ndef set_t(x):\n    global TABLE\n    TABLE = x\n"
@@ -1512,6 +1739,39 @@ class SafeIdentifierTests(unittest.TestCase):
         msg = self._flags(self.UNSAFE["constructor argument"])[0][4]
         self.assertIn("sql.Identifier", msg)
         self.assertIn("isidentifier()", msg)
+
+    def test_validation_facts_follow_successful_paths_only(self):
+        safe = (
+            "def f(cur, t):\n"
+            "    if not t.isidentifier():\n"
+            "        raise ValueError(t)\n"
+            "    cur.execute(f\"SELECT * FROM {t}\")\n",
+            "def f(cur, t):\n"
+            "    if t.isidentifier():\n"
+            "        cur.execute(f\"SELECT * FROM {t}\")\n"
+            "    else:\n"
+            "        raise ValueError(t)\n",
+        )
+        unsafe = (
+            "def f(cur, t):\n"
+            "    if not t.isidentifier():\n"
+            "        cur.execute(f\"SELECT * FROM {t}\")\n"
+            "        raise ValueError(t)\n",
+            "def f(cur, t):\n"
+            "    if not t.isidentifier():\n"
+            "        print(t)\n"
+            "    cur.execute(f\"SELECT * FROM {t}\")\n",
+            "def f(cur, t):\n"
+            "    if t.isidentifier():\n"
+            "        return\n"
+            "    cur.execute(f\"SELECT * FROM {t}\")\n",
+        )
+        for src in safe:
+            with self.subTest(src=src):
+                self.assertEqual(self._flags(src), [])
+        for src in unsafe:
+            with self.subTest(src=src):
+                self.assertTrue(self._flags(src))
 
 
 class BenchmarkTests(unittest.TestCase):

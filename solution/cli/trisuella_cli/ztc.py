@@ -9,6 +9,8 @@ from pathlib import Path
 
 HF_HUB_LOADERS = ("from_pretrained", "snapshot_download", "hf_hub_download")
 _HUB_REPO_ID = re.compile(r"^[A-Za-z0-9][\w.\-]*/[\w.\-]+$")
+_COMMIT_SHA = re.compile(r"^[0-9a-fA-F]{40}$")
+_UNRESOLVED = object()
 
 
 def _looks_like_hub_repo_id(node) -> bool:
@@ -22,6 +24,46 @@ def _looks_like_hub_repo_id(node) -> bool:
             if not v.startswith((".", "/", "~")) and _HUB_REPO_ID.match(v):
                 return True
     return False
+
+
+def _resolve_module_constant(node, constants, seen=frozenset()):
+    """Resolve literal module constants used as model revisions; unknown expressions stay unknown."""
+    if isinstance(node, ast.Constant):
+        return node.value
+    if isinstance(node, ast.Name) and node.id in constants and node.id not in seen:
+        return _resolve_module_constant(constants[node.id], constants, seen | {node.id})
+    return _UNRESOLVED
+
+
+def _scope_local_names(node):
+    """Names bound in a function scope, excluding bindings inside nested scopes."""
+    args = node.args
+    names = {arg.arg for arg in args.posonlyargs + args.args + args.kwonlyargs}
+    names.update(arg.arg for arg in (args.vararg, args.kwarg) if arg)
+    pattern_binding_types = tuple(
+        kind for kind in (getattr(ast, "MatchAs", None), getattr(ast, "MatchStar", None)) if kind
+    )
+
+    def visit(scope):
+        for child in ast.iter_child_nodes(scope):
+            if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)):
+                if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                    names.add(child.name)
+                continue
+            if isinstance(child, ast.Name) and isinstance(child.ctx, ast.Store):
+                names.add(child.id)
+            elif isinstance(child, ast.Import):
+                names.update(alias.asname or alias.name.split(".", 1)[0] for alias in child.names)
+            elif isinstance(child, ast.ImportFrom):
+                names.update(alias.asname or alias.name for alias in child.names if alias.name != "*")
+            elif isinstance(child, ast.ExceptHandler) and child.name:
+                names.add(child.name)
+            elif pattern_binding_types and isinstance(child, pattern_binding_types) and child.name:
+                names.add(child.name)
+            visit(child)
+
+    visit(node)
+    return names
 
 
 # TRISU-ZTC-01: SQL text built from variables. A literal counts as SQL when it starts with a
@@ -120,19 +162,11 @@ def unwrap_sql(node):
     return node
 
 
-def _is_fixed_collection(node) -> bool:
-    """A set, tuple, list or dict written in code: ALL_CAPS name, or a literal of string constants."""
-    if isinstance(node, ast.Name):
-        return bool(_CONSTANT_NAME.match(node.id))
-    if isinstance(node, ast.Attribute):
-        return bool(_CONSTANT_NAME.match(node.attr))
-    if isinstance(node, (ast.Set, ast.Tuple, ast.List)):
-        return bool(node.elts) and all(isinstance(e, ast.Constant) and isinstance(e.value, str) for e in node.elts)
-    if isinstance(node, ast.Dict):
-        return bool(node.keys) and all(isinstance(v, ast.Constant) and isinstance(v.value, str) for v in node.values)
-    if isinstance(node, ast.Call) and _call_name(node) in ("frozenset", "set", "tuple") and len(node.args) == 1:
-        return _is_fixed_collection(node.args[0])
-    return False
+def _is_fixed_collection(node, fixed_names=frozenset()) -> bool:
+    """A collection literal or a name resolved to a fixed collection definition."""
+    if isinstance(node, (ast.Name, ast.Attribute)):
+        return _name_key(node) in fixed_names
+    return _fixed_collection_literal(node)
 
 
 def _name_key(node):
@@ -144,7 +178,7 @@ def _name_key(node):
     return None
 
 
-def is_safe_identifier(node, vetted=frozenset()) -> bool:
+def is_safe_identifier(node, vetted=frozenset(), fixed_names=frozenset()) -> bool:
     """True when the value is a quoted identifier, a fixed-set lookup or a name checked by a guard."""
     if isinstance(node, ast.Constant):
         return True
@@ -154,27 +188,28 @@ def is_safe_identifier(node, vetted=frozenset()) -> bool:
             return True
         if name == "quote" and isinstance(node.func, ast.Attribute) and "preparer" in ast.unparse(node.func.value):
             return True
-        if name == "get" and isinstance(node.func, ast.Attribute) and _is_fixed_collection(node.func.value):
+        if name == "get" and isinstance(node.func, ast.Attribute) and _is_fixed_collection(
+                node.func.value, fixed_names):
             return len(node.args) == 1 or (len(node.args) == 2 and isinstance(node.args[1], ast.Constant))
         return False
     if isinstance(node, ast.Subscript):
-        return _is_fixed_collection(node.value)
+        return _is_fixed_collection(node.value, fixed_names)
     key = _name_key(node)
     return key is not None and key in vetted
 
 
-def guarded_names(test) -> list:
+def guarded_names(test, fixed_names=frozenset()) -> list:
     """Names a failing `if` test vouches for: `x not in ALLOWED`, `not x.isidentifier()`, joined by `or`."""
     if isinstance(test, ast.BoolOp) and isinstance(test.op, ast.Or):
         out = []
         for v in test.values:
-            names = guarded_names(v)
+            names = guarded_names(v, fixed_names)
             if not names:
                 return []
             out += names
         return out
     if isinstance(test, ast.Compare) and len(test.ops) == 1 and isinstance(test.ops[0], ast.NotIn) \
-            and _is_fixed_collection(test.comparators[0]) and _name_key(test.left):
+            and _is_fixed_collection(test.comparators[0], fixed_names) and _name_key(test.left):
         return [_name_key(test.left)]
     if isinstance(test, ast.UnaryOp) and isinstance(test.op, ast.Not) and isinstance(test.operand, ast.Call) \
             and _call_name(test.operand) == "isidentifier" and not test.operand.args \
@@ -183,20 +218,161 @@ def guarded_names(test) -> list:
     return []
 
 
-def asserted_names(test) -> list:
+def asserted_names(test, fixed_names=frozenset()) -> list:
     """Names an assert vouches for: `x in ALLOWED`, `x.isidentifier()`, joined by `and`."""
     if isinstance(test, ast.BoolOp) and isinstance(test.op, ast.And):
         out = []
         for v in test.values:
-            out += asserted_names(v)
+            out += asserted_names(v, fixed_names)
         return out
     if isinstance(test, ast.Compare) and len(test.ops) == 1 and isinstance(test.ops[0], ast.In) \
-            and _is_fixed_collection(test.comparators[0]) and _name_key(test.left):
+            and _is_fixed_collection(test.comparators[0], fixed_names) and _name_key(test.left):
         return [_name_key(test.left)]
     if isinstance(test, ast.Call) and _call_name(test) == "isidentifier" and not test.args \
             and isinstance(test.func, ast.Attribute) and _name_key(test.func.value):
         return [_name_key(test.func.value)]
     return []
+
+
+def _fixed_collection_literal(node) -> bool:
+    if isinstance(node, (ast.Set, ast.Tuple, ast.List)):
+        return bool(node.elts) and all(isinstance(e, ast.Constant) and isinstance(e.value, str)
+                                       for e in node.elts)
+    if isinstance(node, ast.Dict):
+        return bool(node.keys) and all(
+            isinstance(k, ast.Constant) and isinstance(k.value, str)
+            and isinstance(v, ast.Constant) and isinstance(v.value, str)
+            for k, v in zip(node.keys, node.values))
+    if isinstance(node, ast.Call) and _call_name(node) in ("frozenset", "set", "tuple") \
+            and len(node.args) == 1 and not node.keywords:
+        return _fixed_collection_literal(node.args[0])
+    return False
+
+
+def _collection_refs(node) -> set:
+    if isinstance(node, (ast.Name, ast.Attribute)):
+        return {_name_key(node)}
+    if isinstance(node, ast.Call) and _call_name(node) in ("frozenset", "set", "tuple") \
+            and len(node.args) == 1 and not node.keywords:
+        return _collection_refs(node.args[0])
+    return set()
+
+
+def _collection_root(node):
+    while isinstance(node, (ast.Attribute, ast.Subscript)):
+        node = node.value
+    return _name_key(node)
+
+
+def _collection_mutations(node) -> set:
+    """Names whose collection identity may be mutated, including aliases in the module."""
+    aliases, mutated = {}, set()
+    mutating_methods = {
+        "add", "update", "clear", "pop", "popitem", "setdefault", "append", "extend", "insert",
+        "remove", "discard", "reverse", "sort", "__setitem__", "__delitem__",
+    }
+    for sub in ast.walk(node):
+        if isinstance(sub, ast.Assign):
+            for target in sub.targets:
+                if isinstance(target, ast.Name):
+                    refs = _collection_refs(sub.value)
+                    if refs:
+                        aliases.setdefault(target.id, set()).update(refs)
+                elif isinstance(target, (ast.Tuple, ast.List)):
+                    for item in target.elts:
+                        if isinstance(item, ast.Subscript) and isinstance(item.ctx, ast.Store):
+                            root = _collection_root(item)
+                            if root:
+                                mutated.add(root)
+        elif isinstance(sub, ast.AnnAssign) and isinstance(sub.target, ast.Name):
+            refs = _collection_refs(sub.value)
+            if refs:
+                aliases.setdefault(sub.target.id, set()).update(refs)
+        elif isinstance(sub, ast.Subscript) and isinstance(sub.ctx, (ast.Store, ast.Del)):
+            root = _collection_root(sub)
+            if root:
+                mutated.add(root)
+        elif isinstance(sub, ast.Call) and isinstance(sub.func, ast.Attribute) \
+                and sub.func.attr in mutating_methods:
+            root = _collection_root(sub.func.value)
+            if root:
+                mutated.add(root)
+
+    # Mutation through any alias also invalidates each statically linked name.
+    changed = True
+    while changed:
+        changed = False
+        for alias, refs in aliases.items():
+            if alias in mutated or refs & mutated:
+                before = len(mutated)
+                mutated.add(alias)
+                mutated.update(refs)
+                changed |= len(mutated) != before
+    return mutated
+
+
+def _scope_collection_bindings(node, inherited=frozenset(), parameters=()) -> set:
+    """Names assigned only fixed collection literals/aliases in this lexical scope."""
+    values, invalid, mutated = {}, set(parameters), set()
+    scope_types = (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)
+
+    def add_target(target):
+        if isinstance(target, ast.Name):
+            values.setdefault(target.id, []).append(None)
+        elif isinstance(target, ast.Subscript):
+            root = _collection_root(target)
+            if root:
+                mutated.add(root)
+        elif isinstance(target, (ast.Tuple, ast.List)):
+            for item in target.elts:
+                add_target(item)
+
+    def collect(current):
+        for child in ast.iter_child_nodes(current):
+            if isinstance(child, scope_types):
+                continue
+            if isinstance(child, ast.Assign):
+                for target in child.targets:
+                    if isinstance(target, ast.Name):
+                        values.setdefault(target.id, []).append(child.value)
+                    else:
+                        add_target(target)
+            elif isinstance(child, ast.AnnAssign):
+                if isinstance(child.target, ast.Name):
+                    values.setdefault(child.target.id, []).append(child.value)
+                else:
+                    add_target(child.target)
+            elif isinstance(child, (ast.AugAssign, ast.NamedExpr)):
+                add_target(child.target)
+            elif isinstance(child, ast.Delete):
+                for target in child.targets:
+                    add_target(target)
+            elif isinstance(child, (ast.For, ast.AsyncFor)):
+                add_target(child.target)
+            elif isinstance(child, ast.Call) and isinstance(child.func, ast.Attribute) and child.func.attr in {
+                    "add", "update", "clear", "pop", "popitem", "setdefault", "append", "extend", "insert",
+                    "remove", "discard", "reverse", "sort", "__setitem__", "__delitem__"}:
+                key = _name_key(child.func.value)
+                if key:
+                    mutated.add(key)
+            collect(child)
+
+    collect(node)
+    invalid |= mutated
+    names = {name for name, vals in values.items() if vals and name not in invalid
+             and all(_fixed_collection_literal(v) for v in vals)}
+    changed = True
+    while changed:
+        changed = False
+        available = set(inherited) | names
+        for name, vals in values.items():
+            if name in names or name in invalid or not vals:
+                continue
+            if all(v is not None and _collection_refs(v) and _collection_refs(v) <= available
+                   for v in vals):
+                names.add(name)
+                changed = True
+    return names
 
 
 def sql_build_kind(node, inline: bool = False, classify=_risk):
@@ -232,7 +408,9 @@ class ASTSecurityScanner(ast.NodeVisitor):
         self._sql_scopes = [{}]
         # Names vouched for by a guard or a safe assignment, per scope (see is_safe_identifier).
         self._vetted = [set()]
+        self._fixed_collections = [set()]
         self._bound = [set()]  # names a function binds itself (parameters, assignments): they shadow outer ones
+        self._revision_shadows = []
         # Per class: whether each self.attr assignment was safe, and findings that wait on that.
         self._classes = []
         self._depth = 0
@@ -242,35 +420,66 @@ class ASTSecurityScanner(ast.NodeVisitor):
         bound = {x.arg for x in a.posonlyargs + a.args + a.kwonlyargs}
         bound |= {x.arg for x in (a.vararg, a.kwarg) if x}
         bound |= {n.id for n in ast.walk(node) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)}
+        parameters = {x.arg for x in a.posonlyargs + a.args + a.kwonlyargs}
+        parameters |= {x.arg for x in (a.vararg, a.kwarg) if x}
+        self._revision_shadows.append(_scope_local_names(node))
+        fixed = _scope_collection_bindings(node, self._fixed_now(), parameters)
         self._sql_scopes.append({})
         self._vetted.append(set())
+        self._fixed_collections.append(fixed)
         self._bound.append(bound)
         self._depth += 1
         self.generic_visit(node)
         self._depth -= 1
         self._bound.pop()
+        self._fixed_collections.pop()
         self._vetted.pop()
         self._sql_scopes.pop()
+        self._revision_shadows.pop()
 
     visit_FunctionDef = visit_AsyncFunctionDef = visit_Lambda = _enter_scope
 
     def visit_Module(self, node):
         # A module-level name assigned only string literals in this file (TABLE = "users") is a
         # fixed value in code, unless a function rebinds it with `global`.
-        assigned, rebound = {}, set()
+        assigned, revision_assignments, rebound = {}, {}, set()
+        star_import = False
         for stmt in node.body:
             if isinstance(stmt, ast.Assign):
                 for t in stmt.targets:
                     if isinstance(t, ast.Name):
                         assigned.setdefault(t.id, []).append(stmt.value)
+                        revision_assignments.setdefault(t.id, []).append(stmt.value)
             elif isinstance(stmt, (ast.AnnAssign, ast.AugAssign)) and isinstance(stmt.target, ast.Name):
                 assigned.setdefault(stmt.target.id, []).append(getattr(stmt, "value", None) if
                                                                isinstance(stmt, ast.AnnAssign) else None)
+                revision_assignments.setdefault(stmt.target.id, []).append(
+                    stmt.value if isinstance(stmt, ast.AnnAssign) else None)
+            elif isinstance(stmt, ast.Import):
+                for alias in stmt.names:
+                    name = alias.asname or alias.name.split(".", 1)[0]
+                    revision_assignments.setdefault(name, []).append(None)
+            elif isinstance(stmt, ast.ImportFrom):
+                for alias in stmt.names:
+                    if alias.name == "*":
+                        star_import = True
+                    else:
+                        revision_assignments.setdefault(alias.asname or alias.name, []).append(None)
         for sub in ast.walk(node):
             if isinstance(sub, (ast.Global, ast.Nonlocal)):
                 rebound.update(sub.names)
+        self._module_constants = {
+            name: values[0] for name, values in revision_assignments.items()
+            if _CONSTANT_NAME.match(name) and name not in rebound and len(values) == 1
+        }
+        if star_import:
+            self._module_constants.clear()
         self._literal_names = {n for n, vals in assigned.items() if n not in rebound and vals and all(
             isinstance(v, ast.Constant) and isinstance(v.value, str) for v in vals)}
+        module_globals = {name for sub in ast.walk(node) if isinstance(sub, (ast.Global, ast.Nonlocal))
+                          for name in sub.names}
+        self._fixed_collections[0] = (_scope_collection_bindings(node) - module_globals
+                                      - _collection_mutations(node))
         self._vetted[0].update(self._literal_names)
         self.generic_visit(node)
 
@@ -291,10 +500,18 @@ class ASTSecurityScanner(ast.NodeVisitor):
             shadowed |= bound
         return out
 
+    def _fixed_now(self) -> set:
+        out, shadowed = set(), set()
+        for fixed, bound in zip(reversed(self._fixed_collections), reversed(self._bound)):
+            out |= {k for k in fixed if k.split(".")[0] not in shadowed}
+            shadowed |= bound
+        return out
+
     def _classify(self, values) -> str:
         """static (all safe), deferred:<attrs> (safe once the class's self.attr assignments are), config or input."""
         vetted = self._vetted_now()
-        rest = [v for v in values if not is_safe_identifier(v, vetted)]
+        fixed = self._fixed_now()
+        rest = [v for v in values if not is_safe_identifier(v, vetted, fixed)]
         if not rest:
             return "static"
         attrs = {v.attr for v in rest if isinstance(v, ast.Attribute) and isinstance(v.value, ast.Name)
@@ -321,7 +538,7 @@ class ASTSecurityScanner(ast.NodeVisitor):
         # At module and class level only the pre-scan decides (a later rebinding may follow).
         if self._depth == 0:
             return
-        if is_safe_identifier(value, self._vetted_now()):
+        if is_safe_identifier(value, self._vetted_now(), self._fixed_now()):
             self._vetted[-1].add(name)
         else:
             self._vetted[-1].discard(name)
@@ -330,7 +547,7 @@ class ASTSecurityScanner(ast.NodeVisitor):
         """self.attr = value inside a class: remember whether this assignment was safe."""
         if not self._classes or not (isinstance(target.value, ast.Name) and target.value.id in ("self", "cls")):
             return
-        safe = is_safe_identifier(value, self._vetted_now())
+        safe = is_safe_identifier(value, self._vetted_now(), self._fixed_now())
         self._classes[-1]["assigns"].setdefault(target.attr, []).append(safe)
 
     def visit_Assign(self, node):
@@ -341,7 +558,7 @@ class ASTSecurityScanner(ast.NodeVisitor):
                 if self._classes and self._depth == self._classes[-1]["depth"]:
                     # class body: table = "users" is read later as self.table
                     self._classes[-1]["assigns"].setdefault(target.id, []).append(
-                        is_safe_identifier(node.value))
+                        is_safe_identifier(node.value, fixed_names=self._fixed_now()))
             elif isinstance(target, ast.Attribute):
                 self._record_attr(target, node.value)
 
@@ -350,7 +567,8 @@ class ASTSecurityScanner(ast.NodeVisitor):
         if isinstance(node.target, ast.Name) and node.value is not None:
             self._record(node.target.id, node.value)
             if self._classes and self._depth == self._classes[-1]["depth"]:
-                self._classes[-1]["assigns"].setdefault(node.target.id, []).append(is_safe_identifier(node.value))
+                self._classes[-1]["assigns"].setdefault(node.target.id, []).append(
+                    is_safe_identifier(node.value, fixed_names=self._fixed_now()))
         elif isinstance(node.target, ast.Attribute) and node.value is not None:
             self._record_attr(node.target, node.value)
 
@@ -368,14 +586,44 @@ class ASTSecurityScanner(ast.NodeVisitor):
                 self._sql_scopes[-1][node.target.id] = self._combine(self._sql_kind(node.target.id), added)
 
     def visit_If(self, node):
-        # if name not in ALLOWED: raise ...  /  if not name.isidentifier(): return
-        names = guarded_names(node.test)
-        if names and node.body and isinstance(node.body[-1], (ast.Raise, ast.Return)):
-            self._vetted[-1].update(names)
-        self.generic_visit(node)
+        self.visit(node.test)
+        incoming = set(self._vetted[-1])
+        fixed = self._fixed_now()
+
+        self._vetted[-1] = incoming | set(asserted_names(node.test, fixed))
+        for stmt in node.body:
+            self.visit(stmt)
+        body_state = set(self._vetted[-1])
+
+        self._vetted[-1] = incoming | set(guarded_names(node.test, fixed))
+        for stmt in node.orelse:
+            self.visit(stmt)
+        else_state = set(self._vetted[-1])
+
+        body_terminates = self._block_terminates(node.body)
+        else_terminates = bool(node.orelse) and self._block_terminates(node.orelse)
+        if body_terminates and not else_terminates:
+            self._vetted[-1] = else_state
+        elif else_terminates and not body_terminates:
+            self._vetted[-1] = body_state
+        elif body_terminates and else_terminates:
+            self._vetted[-1] = incoming
+        else:
+            self._vetted[-1] = body_state & else_state
+
+    @classmethod
+    def _block_terminates(cls, body):
+        if not body:
+            return False
+        last = body[-1]
+        if isinstance(last, (ast.Raise, ast.Return, ast.Break, ast.Continue)):
+            return True
+        if isinstance(last, ast.If):
+            return bool(last.orelse) and cls._block_terminates(last.body) and cls._block_terminates(last.orelse)
+        return False
 
     def visit_Assert(self, node):
-        self._vetted[-1].update(asserted_names(node.test))
+        self._vetted[-1].update(asserted_names(node.test, self._fixed_now()))
         self.generic_visit(node)
 
     def _sql_kind(self, name):
@@ -512,13 +760,18 @@ class ASTSecurityScanner(ast.NodeVisitor):
                     "Remote Code Execution at Model Load (trust_remote_code is not False)"
                 ))
         if func_name in HF_HUB_LOADERS and _looks_like_hub_repo_id(node):
-            if not any(kw.arg == "revision" for kw in node.keywords):
+            revision = next((kw.value for kw in node.keywords if kw.arg == "revision"), None)
+            shadowed = isinstance(revision, ast.Name) and any(
+                revision.id in names for names in self._revision_shadows)
+            resolved_revision = _resolve_module_constant(revision, self._module_constants) \
+                if revision is not None and not shadowed else _UNRESOLVED
+            if not isinstance(resolved_revision, str) or not _COMMIT_SHA.fullmatch(resolved_revision):
                 self.findings.append((
                     self.rel_path,
                     node.lineno,
                     "HIGH",
                     "TRISU-SEC-18",
-                    f"Unpinned Hub Model Revision ({func_name} without revision=<commit SHA>)"
+                    f"Unpinned Hub Model Revision ({func_name} revision must resolve to a full commit SHA)"
                 ))
 
         # TRISU-ZTC-01: SQL built from values and passed to execute(), inline or in a variable
