@@ -122,6 +122,10 @@ def scan_file_for_ztc(fpath: Path, root_dir: Path) -> list:
         (re.compile(r"""\b\d{3}-\d{2}-\d{4}\b"""), "CRITICAL", "TRISU-DLIT-02", "Unmasked Production SSN Pattern in Non-Prod File"),
         (re.compile(r"""\b(?:4[0-9]{12}(?:[0-9]{3})?|5[1-5][0-9]{14}|3[47][0-9]{13})\b"""), "CRITICAL", "TRISU-DLIT-02", "Unmasked Payment Card (PAN) in Non-Prod File"),
     ]
+    ztc_patterns.extend(
+        (pattern, "CRITICAL", "TRISU-ZTC-03", f"Exposed {key_name}")
+        for pattern, key_name in SHADOW_KEY_PATTERNS
+    )
 
     try:
         text = fpath.read_text(encoding="utf-8", errors="ignore")
@@ -142,7 +146,7 @@ def scan_file_for_ztc(fpath: Path, root_dir: Path) -> list:
                 if m and not (rule_id == "TRISU-ZTC-03" and is_placeholder(m.group(0))):
                     # Avoid duplicate if AST already flagged it on same line
                     if not any(f[0] == rel_path and f[1] == idx and f[3] == rule_id for f in findings):
-                        msg = redacted(desc) if sensitive else f"{desc}: {stripped[:60]}..."
+                        msg = redacted(desc) if sensitive else desc
                         findings.append((rel_path, idx, sev, rule_id, msg))
             # TRISU-ZTC-03: hardcoded password (raw line: a commented-out password still leaks)
             pw = password_literal(line, dotenv)
@@ -159,14 +163,21 @@ def scan_file_for_secrets_only(fpath: Path, root_dir: Path) -> list:
     governance data files that skip the code rules (ADR-0012, threat model TM-01..03)."""
     findings = []
     rel_path = str(fpath.relative_to(root_dir)) if fpath.is_relative_to(root_dir) else str(fpath)
+    secret_patterns = SECRET_PATTERNS + [
+        (pattern, f"Exposed {key_name}") for pattern, key_name in SHADOW_KEY_PATTERNS
+    ]
     # Streamed line by line, so a large lockfile or data file is checked without loading it whole.
     try:
         with fpath.open("r", encoding="utf-8", errors="ignore") as handle:
             for idx, line in enumerate(handle, 1):
-                for pattern, desc in SECRET_PATTERNS:
+                for pattern, desc in secret_patterns:
                     m = pattern.search(line)
                     if m and not is_placeholder(m.group(0)):
                         findings.append((rel_path, idx, "CRITICAL", "TRISU-ZTC-03", redacted(desc)))
+                pw = password_literal(line, is_dotenv(fpath.name))
+                if pw:
+                    findings.append((rel_path, idx, "CRITICAL", "TRISU-ZTC-03",
+                                     redacted("Hardcoded Password Literal")))
     except OSError as err:
         return [_scan_incomplete(rel_path, err)]
     return findings
@@ -212,13 +223,20 @@ def scan_file_for_shadow_ai(fpath: Path, root_dir: Path, declared_assets: dict, 
             # Check hardcoded AI API keys (TRISU-SHADOW-01 / TRISU-ZTC-03), comments included
             for pattern, key_name in SHADOW_KEY_PATTERNS:
                 m = pattern.search(line)
-                if m:
+                if m and not is_placeholder(m.group(0)):
                     findings.append((
                         rel_path,
                         idx,
                         "CRITICAL",
                         "TRISU-SHADOW-01",
-                        f"Shadow AI Ambient Credential Ingestion: {key_name} detected in source"
+                        redacted(f"Shadow AI Ambient Credential Ingestion: {key_name} detected in source")
+                    ))
+                    findings.append((
+                        rel_path,
+                        idx,
+                        "CRITICAL",
+                        "TRISU-ZTC-03",
+                        redacted(f"Exposed {key_name}")
                     ))
     except OSError as err:
         findings.append(_scan_incomplete(rel_path, err))

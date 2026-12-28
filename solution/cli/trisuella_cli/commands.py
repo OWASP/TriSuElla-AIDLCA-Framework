@@ -16,7 +16,7 @@ from .core import (  # noqa: F401
     outside_root, report_policy_source,
 )
 from .config import gate_policy_findings, get_declared_ai_assets, load_trisuella_config, split_blocking
-from .ztc import oversize_finding
+from .ztc import _scan_incomplete, oversize_finding
 from .filescan import scan_file_for_secrets_only, scan_file_for_shadow_ai, scan_file_for_ztc
 from .oss import audit_dependency_manifest, find_dependency_manifests
 from .modelpin import model_pin_findings
@@ -93,6 +93,18 @@ def _report_advisory(advisory: list) -> None:
         print(f"  {Colors.YELLOW}[{sev}]{Colors.RESET} [{rule_id}] {src}:{lnum} -> {desc}")
 
 
+def _walk_error_finding(error: OSError, search_path: Path) -> tuple:
+    """Represent a failed directory enumeration as a blocking incomplete-scan finding."""
+    failed_path = Path(os.fsdecode(error.filename)) if error.filename else search_path
+    try:
+        rel_path = Path(os.path.abspath(failed_path)).relative_to(
+            Path(os.path.abspath(search_path))
+        ).as_posix() or "."
+    except ValueError:
+        rel_path = str(failed_path)
+    return _scan_incomplete(rel_path, error)
+
+
 def cmd_oss(root_dir: Path, target_dir: Path = None, sarif_file: str = None, ocsf_file: str = None,
             policy_dir: Path = None) -> int:
     """Audits open source dependencies, lockfile hash pinning, licenses, and SBOM integrity."""
@@ -101,7 +113,10 @@ def cmd_oss(root_dir: Path, target_dir: Path = None, sarif_file: str = None, ocs
     
     findings = []
     
-    manifests = find_dependency_manifests(search_path)
+    def on_walk_error(error):
+        findings.append(_walk_error_finding(error, search_path))
+
+    manifests = find_dependency_manifests(search_path, onerror=on_walk_error)
     print(f"  Dependency manifests found: {len(manifests)}")
     if not manifests:
         print(f"  {Colors.YELLOW}No dependency manifests (requirements*.txt, pyproject.toml, Pipfile, package.json) found; "
@@ -205,7 +220,8 @@ def cmd_audit(root_dir: Path, target_dir: Path = None, sarif_file: str = None, e
     skipped_dirs = set()
     open_findings.extend(gate_policy_findings(config))
     
-    for root, dirs, files in os.walk(search_path):
+    for root, dirs, files in os.walk(search_path, onerror=lambda error: open_findings.append(
+            _walk_error_finding(error, search_path))):
         skipped_dirs.update(d for d in dirs if d in exclude_dirs)
         dirs[:] = [d for d in dirs if d not in exclude_dirs]
         for fname in files:
@@ -326,7 +342,8 @@ def cmd_shadow(root_dir: Path, target_dir: Path = None, sarif_file: str = None, 
     print(f"\n  {Colors.BLUE}--> Running Code-to-BOM Reconciliation & Egress Scanner (TRISU-SHADOW-01/03/05/06)...{Colors.RESET}")
     exclude_dirs = set(DEFAULT_EXCLUDE_DIRS) | set(extra_exclude or ())
     skipped_dirs = set()
-    for root, dirs, files in os.walk(search_path):
+    for root, dirs, files in os.walk(search_path, onerror=lambda error: findings.append(
+            _walk_error_finding(error, search_path))):
         skipped_dirs.update(d for d in dirs if d in exclude_dirs)
         dirs[:] = [d for d in dirs if d not in exclude_dirs]
         for fname in files:
@@ -393,9 +410,12 @@ def cmd_init(target_dir: Path, framework_dir: Path = None, force: bool = False) 
         (".pre-commit-config.yaml", target_dir / ".pre-commit-config.yaml"),
         (".github/workflows/trisuella-gate.yml", target_dir / ".github" / "workflows" / "trisuella-gate.yml"),
     ]
+    state_file = target_dir / "TRISUELLA-AIDLCA-state.md"
+    audit_file = target_dir / "audit.md"
+    preflight_destinations = [dest for _, dest in files_to_copy] + [state_file, audit_file]
 
     target_real = target_dir.resolve()
-    links = [d for _, d in files_to_copy if d.is_symlink()
+    links = [d for d in preflight_destinations if d.is_symlink()
              or not d.parent.resolve().is_relative_to(target_real)]
     if links:
         print(f"{Colors.RED}Refusing to write through a symlink or outside the target (fail-closed):{Colors.RESET}")
@@ -420,7 +440,6 @@ def cmd_init(target_dir: Path, framework_dir: Path = None, force: bool = False) 
         else:
             print(f"  {Colors.YELLOW}!{Colors.RESET} Template source not found: {src_rel}")
 
-    state_file = target_dir / "TRISUELLA-AIDLCA-state.md"
     if not state_file.exists():
         state_file.write_text(f"""# Project Governance State
 Framework: TRISUELLA-AIDLCA v{VERSION}
@@ -430,7 +449,6 @@ Last Audit: Clean
 """, encoding="utf-8")
         print(f"  {Colors.GREEN}✓{Colors.RESET} Created: TRISUELLA-AIDLCA-state.md")
 
-    audit_file = target_dir / "audit.md"
     if not audit_file.exists():
         audit_file.write_text(f"""# Security Audit Trail (TRISUELLA-AIDLCA v{VERSION})
 | Timestamp | Phase | Reviewer | Severity | Description | Status |

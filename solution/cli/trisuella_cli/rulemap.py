@@ -155,7 +155,8 @@ def cmd_map(root_dir: Path = None, output_file: str = None, write: bool = False,
         return 0
     if write or output_file:
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(doc, encoding="utf-8", newline="\n")
+        with target.open("w", encoding="utf-8", newline="\n") as out:
+            out.write(doc)
         print(f"  {Colors.GREEN}✓{Colors.RESET} Wrote {target}")
     return 0
 
