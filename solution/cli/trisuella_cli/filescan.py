@@ -142,12 +142,12 @@ def scan_file_for_ztc(fpath: Path, root_dir: Path) -> list:
                 if m and not (rule_id == "TRISU-ZTC-03" and is_placeholder(m.group(0))):
                     # Avoid duplicate if AST already flagged it on same line
                     if not any(f[0] == rel_path and f[1] == idx and f[3] == rule_id for f in findings):
-                        msg = redacted(desc, m.group(0)) if sensitive else f"{desc}: {stripped[:60]}..."
+                        msg = redacted(desc) if sensitive else f"{desc}: {stripped[:60]}..."
                         findings.append((rel_path, idx, sev, rule_id, msg))
             # TRISU-ZTC-03: hardcoded password (raw line: a commented-out password still leaks)
             pw = password_literal(line, dotenv)
             if pw and not any(f[0] == rel_path and f[1] == idx and f[3] == "TRISU-ZTC-03" for f in findings):
-                findings.append((rel_path, idx, "CRITICAL", "TRISU-ZTC-03", redacted("Hardcoded Password Literal", pw)))
+                findings.append((rel_path, idx, "CRITICAL", "TRISU-ZTC-03", redacted("Hardcoded Password Literal")))
     except OSError as err:
         findings.append(_scan_incomplete(rel_path, err))
 
@@ -166,7 +166,7 @@ def scan_file_for_secrets_only(fpath: Path, root_dir: Path) -> list:
                 for pattern, desc in SECRET_PATTERNS:
                     m = pattern.search(line)
                     if m and not is_placeholder(m.group(0)):
-                        findings.append((rel_path, idx, "CRITICAL", "TRISU-ZTC-03", redacted(desc, m.group(0))))
+                        findings.append((rel_path, idx, "CRITICAL", "TRISU-ZTC-03", redacted(desc)))
     except OSError as err:
         return [_scan_incomplete(rel_path, err)]
     return findings

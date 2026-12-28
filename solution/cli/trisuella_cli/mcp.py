@@ -187,12 +187,12 @@ def scan_mcp_config(fpath: Path, root_dir: Path) -> list:
                 token = value.split(None, 1)[1] if value.lower().startswith(("bearer ", "basic ", "token ")) and " " in value else value
                 if not _is_reference_or_placeholder(token):
                     findings.append((rel_path, ln, "CRITICAL", "TRISU-ZTC-03",
-                                     redacted(f"{label} holds a literal credential in {section}.{key}; use an environment or input reference", token)))
+                                     redacted(f"{label} holds a literal credential in {section}.{key}; use an environment or input reference")))
         for a in args:
             m = _SECRET_ARG.match(a)
             if m and not _is_reference_or_placeholder(m.group(1)):
                 findings.append((rel_path, ln, "CRITICAL", "TRISU-ZTC-03",
-                                 redacted(f"{label} passes a literal credential as an argument", m.group(1))))
+                                 redacted(f"{label} passes a literal credential as an argument")))
     return findings
 
 

@@ -104,6 +104,7 @@ class DetectionTests(unittest.TestCase):
             code, out = run("audit", "--target", tmp, "--sarif", str(sarif))
             self.assertEqual(code, 1, out)
             self.assertIn("value redacted", out)
+            self.assertNotIn("sha256:", out)  # a hash of the secret would allow guess testing
             self.assertNotIn(AWS_KEY, out)
             self.assertNotIn(AWS_KEY, sarif.read_text(encoding="utf-8"))
 

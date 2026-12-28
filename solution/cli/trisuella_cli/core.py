@@ -6,7 +6,6 @@ Part of the trisuella_cli package; `trisu_validator.py` re-exports it for compat
 import sys
 import json
 import re
-import hashlib
 import fnmatch
 from datetime import datetime, timezone, date, timedelta
 from pathlib import Path
@@ -146,10 +145,12 @@ def is_dotenv(fname: str) -> bool:
     return low.startswith(".env") or low.endswith(".env")
 
 
-def redacted(desc: str, matched: str) -> str:
-    """Finding text for a sensitive match: never includes the value itself."""
-    digest = hashlib.sha256(matched.encode("utf-8", "ignore")).hexdigest()[:8]
-    return f"{desc} (value redacted, sha256:{digest})"
+def redacted(desc: str) -> str:
+    """Finding text for a sensitive match: nothing derived from the value.
+
+    A hash, even a truncated one, would let anyone who reads a CI log test guesses against it.
+    """
+    return f"{desc} (value redacted)"
 
 
 def outside_root(fpath: Path, root: Path):
