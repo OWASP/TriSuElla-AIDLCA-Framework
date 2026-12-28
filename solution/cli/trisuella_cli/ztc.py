@@ -590,6 +590,12 @@ def _scan_incomplete(rel_path: str, err: Exception) -> tuple:
             f"Scan incomplete (fail-closed): {type(err).__name__}: {str(err)[:80]}")
 
 
+def _walk_error_finding(err: OSError, search_path: Path) -> tuple:
+    path = Path(err.filename) if err.filename else search_path
+    rel = str(path.relative_to(search_path)) if path.is_relative_to(search_path) else str(path)
+    return _scan_incomplete(rel, err)
+
+
 MAX_CODE_FILE_BYTES = 5 * 1024 * 1024  # B-26: bounds memory and time per file
 
 

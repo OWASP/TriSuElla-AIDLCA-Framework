@@ -6,12 +6,15 @@ temp directory at run time, so the repository's own `trisu audit` never trips on
 Run:  python -m unittest discover -s solution/cli/tests -v
 """
 import os
+import contextlib
+import io
 import re
 import subprocess
 import sys
 import tempfile
 import json
 import unittest
+from unittest import mock
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -553,6 +556,59 @@ class ScanLimitTests(unittest.TestCase):
             self.assertEqual(code, 1, out)
             self.assertIn("TRISU-ZTC-03", out)
             self.assertNotIn(AWS_KEY, out)
+
+
+class ScanTraversalTests(unittest.TestCase):
+    def test_missing_and_non_directory_targets_fail_closed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            missing = Path(tmp) / "missing"
+            not_directory = Path(tmp) / "file"
+            not_directory.write_text("data", encoding="utf-8")
+            for target in (missing, not_directory):
+                for cmd in ("audit", "shadow", "oss"):
+                    with self.subTest(target=target, cmd=cmd):
+                        code, out = run(cmd, "--target", str(target))
+                        self.assertEqual(code, 1, out)
+                        self.assertIn("TRISU-ZTC-04", out)
+                        self.assertIn("Scan incomplete", out)
+
+    def test_unreadable_subtree_is_reported_and_cannot_be_waived(self):
+        from trisuella_cli.commands import cmd_audit, cmd_oss, cmd_shadow
+
+        with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as reports:
+            root = Path(tmp)
+            blocked = root / "blocked"
+            blocked.mkdir()
+            (root / "requirements.txt").write_text("requests>=2\n", encoding="utf-8")
+            (root / "ai-bom.json").write_text(
+                json.dumps({"bomFormat": "CycloneDX", "components": [{"type": "library", "name": "ok"}]}),
+                encoding="utf-8")
+            write_waivers(tmp, waiver(rule="TRISU-ZTC-04", path="*"))
+            scandir = os.scandir
+
+            def deny_subtree(path):
+                if Path(path) == blocked:
+                    raise PermissionError(13, "Permission denied", str(path))
+                return scandir(path)
+
+            for cmd in (cmd_audit, cmd_shadow, cmd_oss):
+                with self.subTest(cmd=cmd.__name__):
+                    sarif = Path(reports) / f"{cmd.__name__}.sarif"
+                    ocsf = Path(reports) / f"{cmd.__name__}.jsonl"
+                    output = io.StringIO()
+                    with mock.patch("os.scandir", side_effect=deny_subtree), contextlib.redirect_stdout(output):
+                        code = cmd(root, target_dir=root, sarif_file=str(sarif), ocsf_file=str(ocsf))
+                    self.assertEqual(code, 1, output.getvalue())
+                    self.assertIn("Scan incomplete", output.getvalue())
+                    results = json.loads(sarif.read_text(encoding="utf-8"))["runs"][0]["results"]
+                    errors = [r for r in results if "Scan incomplete" in r["message"]["text"]]
+                    self.assertEqual(len(errors), 1)
+                    self.assertEqual(errors[0]["ruleId"], "TRISU-ZTC-04")
+                    self.assertEqual(errors[0]["locations"][0]["physicalLocation"]["artifactLocation"]["uri"], "blocked")
+                    self.assertNotIn("suppressions", errors[0])
+                    self.assertIn("Scan incomplete", ocsf.read_text(encoding="utf-8"))
+                    if cmd is cmd_oss:
+                        self.assertTrue(any(r["ruleId"] == "TRISU-OSS-01" for r in results))
 
 
 class UiPrivacyTests(unittest.TestCase):

@@ -25,10 +25,13 @@ _REQ_SKIP_OPTIONS = ("-r", "--requirement", "-c", "--constraint", "--hash", "--r
                      "--trusted-host", "--pre", "-f", "--find-links")
 
 
-def find_dependency_manifests(search_path: Path) -> list:
+def find_dependency_manifests(search_path: Path, onerror=None) -> list:
     """All dependency manifests under search_path, skipping DEFAULT_EXCLUDE_DIRS."""
+    def raise_error(err):
+        raise err
+
     found = []
-    for root, dirs, files in os.walk(search_path):
+    for root, dirs, files in os.walk(search_path, onerror=onerror or raise_error):
         dirs[:] = sorted(d for d in dirs if d not in DEFAULT_EXCLUDE_DIRS)
         in_req_dir = Path(root).name.lower() == "requirements"
         for fname in sorted(files):
