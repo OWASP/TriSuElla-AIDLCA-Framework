@@ -130,7 +130,11 @@ def unwrap_sql(node):
 # so its ALL_CAPS attributes are constants of another module.
 _LOOKUP, _MEMBERS, _IMPORTED = "[]", "{}", ".*"
 _COPY_FUNCS = ("frozenset", "set", "tuple", "list", "sorted")
-_MUTATORS = {"add", "append", "extend", "insert", "setdefault", "update", "__setitem__"}
+_MUTATORS = {"add", "append", "extend", "insert", "setdefault", "update", "symmetric_difference_update",
+             "__setitem__", "__ior__", "__ixor__", "__iadd__"}
+# ALL_CAPS attributes that hold what a caller sent, not a module constant (request.GET[key]).
+_REQUEST_ATTRS = {"GET", "POST", "PUT", "PATCH", "DELETE", "COOKIES", "FILES", "META", "REQUEST", "HEADERS",
+                  "ARGS", "FORM", "ENV", "ENVIRON"}
 
 
 def _fact_root(fact: str) -> str:
@@ -148,7 +152,8 @@ def _is_fixed_collection(node, facts=frozenset(), use=_LOOKUP) -> bool:
             root = node.value
             while isinstance(root, ast.Attribute):
                 root = root.value
-            return isinstance(root, ast.Name) and root.id + _IMPORTED in facts
+            return isinstance(root, ast.Name) and root.id != "request" and node.attr not in _REQUEST_ATTRS \
+                and (key is None or key + "!" not in facts) and root.id + _IMPORTED in facts
         return False
     if isinstance(node, (ast.Set, ast.Tuple, ast.List)):
         return bool(node.elts) and all(_is_fixed_element(e, facts) for e in node.elts)
@@ -295,6 +300,19 @@ def is_safe_identifier(node, vetted=frozenset()) -> bool:
     return key is not None and key in vetted
 
 
+def _walrus_targets(node) -> set:
+    """Names that assignment expressions under `node` bind in the enclosing scope."""
+    pending, out = [node], set()
+    while pending:
+        sub = pending.pop()
+        if isinstance(sub, ast.Lambda):
+            continue
+        if isinstance(sub, ast.NamedExpr):
+            out.add(sub.target.id)
+        pending.extend(ast.iter_child_nodes(sub))
+    return out
+
+
 def guarded_names(test, facts=frozenset()) -> list:
     """Names a failing `if` test vouches for: `x not in ALLOWED`, `not x.isidentifier()`, joined by `or`."""
     if isinstance(test, ast.BoolOp) and isinstance(test.op, ast.Or):
@@ -303,7 +321,7 @@ def guarded_names(test, facts=frozenset()) -> list:
             names = guarded_names(v, facts)
             if not names:
                 return []
-            out += names
+            out = [n for n in out if _fact_root(n) not in _walrus_targets(v)] + names
         return out
     if isinstance(test, ast.Compare) and len(test.ops) == 1 and isinstance(test.ops[0], ast.NotIn) \
             and _is_fixed_collection(test.comparators[0], facts, _MEMBERS) and _name_key(test.left):
@@ -320,7 +338,7 @@ def asserted_names(test, facts=frozenset()) -> list:
     if isinstance(test, ast.BoolOp) and isinstance(test.op, ast.And):
         out = []
         for v in test.values:
-            out += asserted_names(v, facts)
+            out = [n for n in out if _fact_root(n) not in _walrus_targets(v)] + asserted_names(v, facts)
         return out
     if isinstance(test, ast.Compare) and len(test.ops) == 1 and isinstance(test.ops[0], ast.In) \
             and _is_fixed_collection(test.comparators[0], facts, _MEMBERS) and _name_key(test.left):
@@ -370,19 +388,34 @@ class ASTSecurityScanner(ast.NodeVisitor):
         self._depth = 0
         self._bindings = []  # per scope: name -> values, to resolve a constant such as REV
         self._mutated = set()  # collections changed in place anywhere in the file
+        self._volatile = [set()]  # per scope: names a nested function may rebind with `nonlocal`
+        self._bad_receiver = [False]  # per scope: `self`/`cls` is not the method's own receiver
+        self._conditional = 0  # inside a branch, loop or try block
+        self._suppressors = {"suppress"}  # names that build an exception-swallowing context manager
 
     def _enter_scope(self, node):
         nodes = list(_own_nodes(node))
         bindings = scope_bindings(node, nodes)
         declared = {n for sub in nodes if isinstance(sub, (ast.Global, ast.Nonlocal)) for n in sub.names}
-        bound = set(bindings) - declared
-        self._bindings.append({n: v for n, v in bindings.items() if n in bound})
+        volatile = {n for sub in ast.walk(node) if isinstance(sub, ast.Nonlocal) for n in sub.names}
+        bound = set(bindings)  # includes rebound global/nonlocal names: outer facts no longer apply
+        self._bindings.append({n: v + [None] if n in volatile else v
+                               for n, v in bindings.items() if n not in declared})
+        self._volatile.append(self._volatile[-1] | volatile)
+        args = node.args
+        first = [a.arg for a in (args.posonlyargs + args.args)[:1]]
+        method = bool(self._classes) and self._depth == self._classes[-1]["depth"] and not any(
+            isinstance(d, ast.Name) and d.id == "staticmethod" for d in getattr(node, "decorator_list", []))
+        bad = any(n in bindings and not (method and first == [n] and len(bindings[n]) == 1) for n in ("self", "cls"))
+        self._bad_receiver.append(self._bad_receiver[-1] or bad)
         self._sql_scopes.append({})
         self._vetted.append(set())
         self._bound.append(bound)
         self._depth += 1
         self.generic_visit(node)
         self._depth -= 1
+        self._volatile.pop()
+        self._bad_receiver.pop()
         self._bindings.pop()
         self._bound.pop()
         self._vetted.pop()
@@ -394,8 +427,15 @@ class ASTSecurityScanner(ast.NodeVisitor):
         # A module-level name assigned only string literals in this file (TABLE = "users") is a
         # fixed value in code, unless a function rebinds it with `global`. The same goes for an
         # ALL_CAPS collection of constants, unless anything in the file changes it in place.
-        rebound, aliases = set(), set()
+        rebound, aliases, imported = set(), set(), {}
         for sub in ast.walk(node):
+            if isinstance(sub, ast.ImportFrom) and sub.module == "contextlib":
+                self._suppressors.update(a.asname or a.name for a in sub.names if a.name == "suppress")
+            if isinstance(sub, ast.AugAssign) and _name_key(sub.target) and not isinstance(sub.value, ast.Constant):
+                self._mutated.add(_name_key(sub.target))
+            if isinstance(sub, ast.Attribute) and isinstance(sub.ctx, (ast.Store, ast.Del)) and _name_key(sub):
+                if _CONSTANT_NAME.match(sub.attr):
+                    self._mutated.add(_name_key(sub))
             if isinstance(sub, (ast.Assign, ast.AnnAssign, ast.NamedExpr)) and sub.value is not None \
                     and _name_key(sub.value):
                 targets = sub.targets if isinstance(sub, ast.Assign) else [sub.target]
@@ -411,6 +451,9 @@ class ASTSecurityScanner(ast.NodeVisitor):
         while size != len(self._mutated):  # alias = TABLES; alias["x"] = value changes TABLES too
             size = len(self._mutated)
             self._mutated |= {source for alias, source in aliases if alias in self._mutated}
+        for sub in ast.walk(node):  # s = suppress(...)
+            if isinstance(sub, ast.Assign) and _call_name(sub.value) in self._suppressors:
+                self._suppressors.update(t.id for t in sub.targets if isinstance(t, ast.Name))
         nodes = list(_own_nodes(node))
         assigned = {n: v for n, v in scope_bindings(node, nodes).items() if n not in rebound}
         self._bindings.append(assigned)
@@ -418,8 +461,11 @@ class ASTSecurityScanner(ast.NodeVisitor):
             isinstance(v, ast.Constant) and isinstance(v.value, str) for v in vals)}
         for sub in nodes:
             if isinstance(sub, (ast.Import, ast.ImportFrom)):
-                facts |= self._import_facts([n for n in _imported_names(sub)
-                                             if all(v is None for v in assigned.get(n, [0]))])
+                for n in _imported_names(sub):
+                    imported[n] = imported.get(n, 0) + 1
+        # only when every binding of the name is an import (not also a loop variable, `except as`, ...)
+        facts |= self._import_facts([n for n, count in imported.items()
+                                     if len(assigned.get(n, [])) == count and all(v is None for v in assigned[n])])
         self._add_collections(facts, assigned)
         for sub in nodes:
             if isinstance(sub, ast.ClassDef):
@@ -431,6 +477,7 @@ class ASTSecurityScanner(ast.NodeVisitor):
     def _import_facts(self, names) -> set:
         """An imported ALL_CAPS collection is another module's constant; a caller cannot choose it."""
         out = {n + _IMPORTED for n in names}
+        out |= {k + "!" for k in self._mutated if k.split(".")[0] in names}
         out |= {n + use for n in names for use in (_LOOKUP, _MEMBERS)
                 if _CONSTANT_NAME.match(n) and n not in self._mutated}
         return out
@@ -450,12 +497,15 @@ class ASTSecurityScanner(ast.NodeVisitor):
                    and isinstance(n.ctx, (ast.Store, ast.Del))}
         rebound |= {k.rsplit(".", 1)[-1] for k in self._mutated}
         assigned = {n: v for n, v in scope_bindings(cls).items() if n not in rebound}
-        local = set(facts)
+        local = {f for f in facts if _fact_root(f) not in scope_bindings(cls)}
         self._add_collections(local, assigned)
-        return {f"{owner}.{f}" for owner in owners for f in local - set(facts) if _fact_root(f) in assigned}
+        return {f"{owner}.{f}" for owner in owners for f in local if _fact_root(f) in assigned}
 
     def visit_ClassDef(self, node):
-        ctx = {"depth": self._depth, "assigns": {}, "pending": [], "bindings": scope_bindings(node),
+        own = scope_bindings(node)
+        outer = {f for f in self._vetted_now() if _fact_root(f) not in own}
+        self._add_collections(outer, {n: v for n, v in own.items() if n not in self._mutated})
+        ctx = {"own": outer, "seen": set(), "depth": self._depth, "assigns": {}, "pending": [], "bindings": scope_bindings(node),
                "set_attrs": {n.attr for n in ast.walk(node) if isinstance(n, ast.Attribute)
                              and isinstance(n.ctx, (ast.Store, ast.Del))},
                "facts": self._class_facts(node, self._vetted_now(), ("self", "cls"))}
@@ -474,7 +524,8 @@ class ASTSecurityScanner(ast.NodeVisitor):
             shadowed |= bound
         if self._classes:
             out |= self._classes[-1]["facts"]
-        return out
+        return {f for f in out if _fact_root(f) not in self._volatile[-1]
+                and not (self._bad_receiver[-1] and _fact_root(f) in ("self", "cls"))}
 
     def _classify(self, values) -> str:
         """static (all safe), deferred:<attrs> (safe once the class's self.attr assignments are), config or input."""
@@ -484,7 +535,7 @@ class ASTSecurityScanner(ast.NodeVisitor):
             return "static"
         attrs = {v.attr for v in rest if isinstance(v, ast.Attribute) and isinstance(v.value, ast.Name)
                  and v.value.id in ("self", "cls")}
-        if self._classes and len(attrs) == len(rest):
+        if self._classes and len(attrs) == len(rest) and not self._bad_receiver[-1]:
             return "deferred:" + ",".join(sorted(attrs))
         return _risk(rest)
 
@@ -522,10 +573,17 @@ class ASTSecurityScanner(ast.NodeVisitor):
 
     def _record_attr(self, target, value):
         """self.attr = value inside a class: remember whether this assignment was safe."""
-        if not self._classes or not (isinstance(target.value, ast.Name) and target.value.id in ("self", "cls")):
+        if not self._classes or not (isinstance(target.value, ast.Name) and target.value.id in ("self", "cls")) \
+                or self._bad_receiver[-1]:
             return
         safe = is_safe_identifier(value, self._vetted_now())
         self._classes[-1]["assigns"].setdefault(target.attr, []).append(safe)
+
+    def _record_class_attr(self, name, value):
+        ctx = self._classes[-1]
+        if not self._conditional:
+            ctx["seen"].add(name)
+        ctx["assigns"].setdefault(name, []).append(is_safe_identifier(value, ctx["own"]))
 
     def visit_Assign(self, node):
         self.generic_visit(node)
@@ -534,8 +592,7 @@ class ASTSecurityScanner(ast.NodeVisitor):
                 self._record(target.id, node.value)
                 if self._classes and self._depth == self._classes[-1]["depth"]:
                     # class body: table = "users" is read later as self.table
-                    self._classes[-1]["assigns"].setdefault(target.id, []).append(
-                        is_safe_identifier(node.value))
+                    self._record_class_attr(target.id, node.value)
             elif isinstance(target, ast.Attribute):
                 self._record_attr(target, node.value)
                 self._forget_targets(target)
@@ -547,7 +604,7 @@ class ASTSecurityScanner(ast.NodeVisitor):
         if isinstance(node.target, ast.Name) and node.value is not None:
             self._record(node.target.id, node.value)
             if self._classes and self._depth == self._classes[-1]["depth"]:
-                self._classes[-1]["assigns"].setdefault(node.target.id, []).append(is_safe_identifier(node.value))
+                self._record_class_attr(node.target.id, node.value)
         elif isinstance(node.target, ast.Attribute) and node.value is not None:
             self._record_attr(node.target, node.value)
             self._forget_targets(node.target)
@@ -573,8 +630,10 @@ class ASTSecurityScanner(ast.NodeVisitor):
     def _block(self, stmts, facts) -> set:
         """Visit statements starting from `facts`; return the facts that hold at the end."""
         self._vetted[-1] = set(facts)
+        self._conditional += 1
         for stmt in stmts:
             self.visit(stmt)
+        self._conditional -= 1
         return self._vetted[-1]
 
     def visit_If(self, node):
@@ -613,7 +672,8 @@ class ASTSecurityScanner(ast.NodeVisitor):
             self._forget_targets(item.optional_vars)
         before = self._vetted[-1]
         after = self._block(node.body, before)
-        if any(_call_name(i.context_expr) == "suppress" for i in node.items):
+        if any(_call_name(i.context_expr) in self._suppressors or (
+                isinstance(i.context_expr, ast.Name) and i.context_expr.id in self._suppressors) for i in node.items):
             after = _unchanged(before, node.body)  # a failed check may have been swallowed
         self._vetted[-1] = after
 
@@ -626,6 +686,23 @@ class ASTSecurityScanner(ast.NodeVisitor):
             self._block(([case.guard] if case.guard else []) + case.body, _unchanged(before, [case.pattern]))
         self._vetted[-1] = _unchanged(before, node.cases)
 
+    def visit_IfExp(self, node):
+        self.visit(node.test)
+        before = set(self._vetted[-1])
+        ends = []
+        for branch in (node.body, node.orelse):
+            self._vetted[-1] = set(before)
+            self.visit(branch)
+            ends.append(self._vetted[-1])
+        self._vetted[-1] = ends[0] & ends[1]
+
+    def visit_BoolOp(self, node):
+        self.visit(node.values[0])
+        for value in node.values[1:]:  # short-circuit: may not run
+            before = set(self._vetted[-1])
+            self.visit(value)
+            self._vetted[-1] &= before
+
     def visit_NamedExpr(self, node):
         self.generic_visit(node)
         self._record(node.target.id, node.value)
@@ -634,7 +711,7 @@ class ASTSecurityScanner(ast.NodeVisitor):
         before = self._vetted[-1]
         self._forget_targets(*[g.target for g in node.generators])
         self.generic_visit(node)
-        self._vetted[-1] = before
+        self._vetted[-1] = _without(before, _walrus_targets(node))
 
     visit_ListComp = visit_SetComp = visit_DictComp = visit_GeneratorExp = _visit_comprehension
 
@@ -656,6 +733,11 @@ class ASTSecurityScanner(ast.NodeVisitor):
         values = None
         if isinstance(node, ast.Name):
             values = next((b[node.id] for b in reversed(self._bindings) if node.id in b), None)
+            if self._classes and self._depth == self._classes[-1]["depth"] \
+                    and node.id in self._classes[-1]["bindings"]:
+                own = self._classes[-1]["bindings"][node.id]
+                # before the class assigns it, the outer value is still the one read
+                values = own if node.id in self._classes[-1]["seen"] else own + (values or [None])
         elif isinstance(node, ast.Attribute) and _name_key(node) and node.value.id in ("self", "cls") and self._classes:
             if node.attr not in self._classes[-1]["set_attrs"]:
                 values = self._classes[-1]["bindings"].get(node.attr)
@@ -723,8 +805,8 @@ class ASTSecurityScanner(ast.NodeVisitor):
                 ends.append(end)
         after = set.intersection(*ends) if ends else failed
         if node.finalbody:
-            self._block(node.finalbody, _unchanged(before, node.body + node.orelse + node.handlers))
-            after = _unchanged(after, node.finalbody)
+            final = self._block(node.finalbody, _unchanged(before, node.body + node.orelse + node.handlers))
+            after = _unchanged(after, node.finalbody) | final
         self._vetted[-1] = after
 
     visit_TryStar = visit_Try  # except* (Python 3.11+)
