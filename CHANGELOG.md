@@ -31,13 +31,23 @@ passed under 3.4.0 will see new findings on their first run. Read
   only tighten the gate: removing CRITICAL or HIGH has no effect.
 - **Waivers last at most 30 days.** A waiver with a longer or missing expiry
   is rejected. A malformed waiver file rejects every waiver in it.
-  TRISU-ZTC-03 (hard-coded secrets) cannot be waived.
+  TRISU-ZTC-03 (hard-coded secrets) cannot be waived. AI provider keys now
+  count as TRISU-ZTC-03 as well as TRISU-SHADOW-01, so a TRISU-SHADOW-01
+  waiver no longer clears a real key: rotate it.
+- **Model revisions must be full commit hashes (TRISU-SEC-18).** A branch,
+  tag, short hash, `None`, or a value passed in from elsewhere now fails.
+  Use a 40-character hash, written in the call or in a constant in the
+  same file.
+- **Passwords and AI provider keys in text files block.** Markdown, CSV,
+  XML and similar files now get the same credential checks as code.
 - **Pull requests are judged by the base branch's policy (ADR-0018).**
   Changes a PR makes to `trisuella.config.yaml`, waivers or the AI-BoM take
   effect only after merge.
 - **Scan limits.** Code files over 5 MB block as an incomplete scan instead
   of being skipped; exclude generated directories with `--exclude-dir`.
-  Files that cannot be read or parsed also block (fail closed). The CI job
+  Files that cannot be read or parsed also block (fail closed), and so do
+  folders that cannot be listed, a scan target that does not exist, and MCP
+  configs over 1 MB. The CI job
   stops after 15 minutes.
 - **Templates pin `rev: v3.5.0`** for the pre-commit hook. `trisu init` no
   longer overwrites existing files unless you pass `--force`.
@@ -65,6 +75,20 @@ From the threat model (`framework/architecture/threat-model.md`):
 - TM-13: the local UI loaded fonts from a third party.
 - TM-14: with `--target`, the scanner used its own AI-BoM and config instead
   of the scanned repository's.
+
+From the review of pull request #2:
+
+- Folders that could not be listed were skipped, so an incomplete scan could
+  pass.
+- `trisu init` could create a file outside the target through a dangling
+  symlink at `audit.md` or `TRISUELLA-AIDLCA-state.md`.
+- Findings quoted source lines, so a credential on the same line could reach
+  the console, SARIF and OCSF. Code findings no longer quote the line;
+  credentials in quoted audit entries and dependency URLs are masked.
+- A waiver for TRISU-SHADOW-01 could hide a leaked AI provider key.
+- An MCP config padded past 1 MB skipped every MCP check.
+- TRISU-ZTC-01 trusted any ALL_CAPS name as a fixed collection, and accepted
+  a name check that did not run on every path to the query.
 
 ### Added
 
@@ -106,7 +130,10 @@ From the threat model (`framework/architecture/threat-model.md`):
   checked first with `if name not in ALLOWED: raise` or
   `if not name.isidentifier(): raise`. A name from a constructor argument
   needs that check in the constructor. Text inside `sql.SQL(...)` or
-  `text(...)` is still checked. In one of six public repositories tested this
+  `text(...)` is still checked. A mapping or set counts as fixed when the
+  file shows it is made of constants and never changed, or when it is an
+  ALL_CAPS import. A check counts only on the paths where it ran and passed.
+  In one of six public repositories tested this
   added 83 blocking findings (54 of them table names passed in to a
   constructor without a check); the finding message says how to fix each one.
 - Precision fixes from validation against public repositories; SARIF paths
@@ -131,6 +158,7 @@ From the threat model (`framework/architecture/threat-model.md`):
   class's constructor still blocks in a subclass (safe side), and a name
   changed from outside the class (`store.table = x`) is not seen (recorded
   as a benchmark gap).
+- An imported ALL_CAPS mapping is trusted without reading the other module.
 - The benchmark records 11 known gaps, for example SQL built in another
   function, `child_process` loaded with a dynamic `import()`, passwords in
   Java properties files, and SSN-shaped part numbers. See
