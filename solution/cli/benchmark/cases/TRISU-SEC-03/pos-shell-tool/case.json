@@ -1,0 +1,6 @@
+{
+  "rule": "TRISU-SEC-03",
+  "command": "audit",
+  "expect": "flag",
+  "why": "Agent tool runs any shell command."
+}

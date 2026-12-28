@@ -1,0 +1,6 @@
+{
+  "rule": "TRISU-ZTC-03",
+  "command": "shadow",
+  "expect": "clean",
+  "why": "MCP env block references a variable."
+}

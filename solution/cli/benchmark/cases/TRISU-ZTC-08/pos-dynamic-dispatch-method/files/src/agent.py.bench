@@ -1,0 +1,2 @@
+def step(runner, name, args):
+    return runner.execute_tool_dynamically(name, args)

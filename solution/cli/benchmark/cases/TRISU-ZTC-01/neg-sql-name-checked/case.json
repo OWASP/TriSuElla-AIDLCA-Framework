@@ -1,0 +1,6 @@
+{
+  "rule": "TRISU-ZTC-01",
+  "command": "audit",
+  "expect": "clean",
+  "why": "Table name checked to be a plain identifier when the object is built."
+}

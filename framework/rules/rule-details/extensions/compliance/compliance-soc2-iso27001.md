@@ -88,7 +88,7 @@ Rather than conducting manual, point-in-time snapshot audits, TriSuElla provides
   - **A.8.24 Use of Cryptography**: AES-256 for data at rest, TLS 1.3 for data in transit, and HSM key management.
   - **A.8.28 Secure Coding**: AST enforcement of Zero Trust Code invariants (`TRISU-ZTC`).
 - **Verification**:
-  - `trisu audit` verifies 100% compliance with Annex A.8 technical invariants.
+  - `trisu audit` checks the in-code invariants listed in the enforcement map; the rest of Annex A.8 is verified by review.
 
 ---
 

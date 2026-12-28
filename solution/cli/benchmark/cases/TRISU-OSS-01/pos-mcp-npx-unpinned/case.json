@@ -1,0 +1,6 @@
+{
+  "rule": "TRISU-OSS-01",
+  "command": "shadow",
+  "expect": "flag",
+  "why": "MCP server fetched without a version."
+}

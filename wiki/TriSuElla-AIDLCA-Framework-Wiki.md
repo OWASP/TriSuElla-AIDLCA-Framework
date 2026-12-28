@@ -1,7 +1,7 @@
 # 🔱 OWASP TriSuElla-AIDLCA Master Wiki
 
 > **Continuous Trust, Security, AI & Compliance Platform for Digital and AI Systems**  
-> **Software Version**: 3.4.0 | **Framework Version**: 3.4.0 | **Status**: Institutionalized (Production-Ready, DevSecOps-Ready & CI-Verified)  
+> **Software Version**: 3.4.0 | **Framework Version**: 3.4.0 | **Status**: Rules documented; the CLI gate enforces 27 of 237 rules  
 > **Consolidated Invariants**: 338 Checks | **Rules**: 237 | **Domain Families**: 33  
 > **Author**: [Bhaskar Puppala (PATEL)](https://www.linkedin.com/in/bhaskerkpatel/)  
 > **Repositories**:  
@@ -80,7 +80,7 @@ flowchart LR
 | Engine | Primary Domain | Core Responsibilities & Enforcements |
 | :--- | :--- | :--- |
 | **TRI (TRUST)** | **Identity, Provenance, Supply Chain** | SPIFFE/SPIRE workload identities, RFC 8693 token exchanges, CycloneDX AI v1.6 AI-BoM provenance, SLSA Level 2+ supply-chain integrity, and hash-pinned dependency lockfiles. |
-| **SU (SECURE)** | **Cybersecurity, AppSec, Cloud, MCP** | Zero Trust Code (ZTC) AST scanning, OWASP ASVS v4.0 verification, OWASP Top 10 for LLM Applications defense, Multi-Cloud CSPM (AWS, Azure, GCP, OCI, Alibaba), and Model Context Protocol (MCP) tool sandboxing. |
+| **SU (SECURE)** | **Cybersecurity, AppSec, Cloud, MCP** | Zero Trust Code (ZTC) AST scanning, OWASP ASVS 5.0 verification, OWASP Top 10 for LLM Applications defense, Multi-Cloud CSPM (AWS, Azure, GCP, OCI, Alibaba), and Model Context Protocol (MCP) tool sandboxing. |
 | **ELLA** | **Evaluate → Learn → Look → Act** | Continuous risk scoring (NIST AI RMF), automated red-teaming (PyRIT/Garak), real-time drift telemetry (PSI / K-S tests), OASIS SARIF 2.1.0 reporting, and automated circuit-breaker fail-closed controls. |
 
 ---
@@ -88,8 +88,8 @@ flowchart LR
 ## 5. The 9 Modular Solution Layers
 
 1. **Layer 1: Core Enterprise GRC & Compliance** — SOC 2 Type II, ISO/IEC 27001:2022, ISO/IEC 27701, ISO 42001 (AIMS), ISO 23894, NIST CSF 2.0, NIST SP 800-53 Rev. 5, CIS Controls v8, COBIT, CSA CCM v4.
-2. **Layer 2: AI Governance, Safety & Risk** — NIST AI RMF 1.0, NIST GenAI Profile (NIST.IR.8596), EU AI Act (2024/1689), OECD AI Principles, AI Incident Management, Model Inventory, Algorithmic Impact Assessments.
-3. **Layer 3: Application & LLM/Agent Security** — OWASP Top 10 for LLM Applications (2025 Standard), OWASP Agentic AI Security, OWASP ASVS v4.0, OWASP API Security Top 10, MCP Security, MITRE ATLAS.
+2. **Layer 2: AI Governance, Safety & Risk** — NIST AI RMF 1.0, NIST GenAI Profile (NIST AI 600-1), EU AI Act (2024/1689), OECD AI Principles, AI Incident Management, Model Inventory, Algorithmic Impact Assessments.
+3. **Layer 3: Application & LLM/Agent Security** — OWASP Top 10 for LLM Applications (2025 Standard), OWASP Agentic AI Security, OWASP ASVS 5.0, OWASP API Security Top 10, MCP Security, MITRE ATLAS.
 4. **Layer 4: Software Supply-Chain Trust** — `Code → Dependency → Package → Container → Build → Artifact → Deployment` (CycloneDX AI v1.6, SLSA Level 2+, Sigstore/Cosign, in-toto, hash-pinned lockfiles).
 5. **Layer 5: Cloud & Infrastructure Posture** — Multi-Cloud CSPM across AWS, Azure, GCP, Alibaba, and OCI. Kubernetes KSPM, Secrets Lifecycle (Vault), Zero Trust Architecture (NIST SP 800-207).
 6. **Layer 6: Privacy & Data Protection** — EU GDPR, India DPDP Act 2023, ISO 27701, L0–L4 Data Classification, Vector Store Pre-Retrieval ACLs, and Production Data Air-Gapping.
@@ -103,7 +103,7 @@ flowchart LR
 
 | Rule Domain Family | TriSuElla Invariants | Primary Global Standards Mapped | Key Assurance Focus |
 | :--- | :--- | :--- | :--- |
-| **Zero Trust Code (`TRISU-ZTC`)** | 8 Rules / 12 Invariants | OWASP ASVS v4.0, CWE Top 25, NIST CSF 2.0 (PR.DS), SOC 2 CC6.1 | AST prevention of SQLi, hardcoded credentials, unsafe execution (`eval`), and loose subprocess calls. |
+| **Zero Trust Code (`TRISU-ZTC`)** | 8 Rules / 12 Invariants | OWASP ASVS 5.0, CWE Top 25, NIST CSF 2.0 (PR.DS), SOC 2 CC6.1 | AST prevention of SQLi, hardcoded credentials, unsafe execution (`eval`), and loose subprocess calls. |
 | **Shadow AI & Catalog (`TRISU-SHADOW`)** | 6 Rules / 14 Invariants | EU AI Act Art. 10/12, NIST AI RMF GOVERN 1.2, ISO 42001 Cl. 8, SOC 2 CC6.6 | Code-to-BOM reconciliation, unauthorized foundation models, enterprise GenAI gateway enforcement. |
 | **Supply Chain & OSS (`TRISU-OSS`)** | 4 Rules / 10 Invariants | CycloneDX AI v1.6, SLSA Level 2+, Sigstore/Cosign, NIST SP 800-161, EO 14028 | Hash-pinned lockfiles, license compliance, AI Bill of Materials provenance, dependency vulnerability gates. |
 | **Agentic AI & MCP (`TRISU-AGENT`)** | 8 Rules / 16 Invariants | OWASP Agentic AI Security, NIST AI RMF MANAGE 2.4, EU AI Act Art. 14 | Model Context Protocol tool sandboxing, unconstrained execution defense, human-in-the-loop (HITL) gates. |

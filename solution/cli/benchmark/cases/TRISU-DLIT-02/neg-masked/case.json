@@ -1,0 +1,6 @@
+{
+  "rule": "TRISU-DLIT-02",
+  "command": "audit",
+  "expect": "clean",
+  "why": "Masked number."
+}

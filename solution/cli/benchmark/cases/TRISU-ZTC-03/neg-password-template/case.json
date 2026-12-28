@@ -1,0 +1,6 @@
+{
+  "rule": "TRISU-ZTC-03",
+  "command": "audit",
+  "expect": "clean",
+  "why": "Password filled in from a variable at deploy time."
+}

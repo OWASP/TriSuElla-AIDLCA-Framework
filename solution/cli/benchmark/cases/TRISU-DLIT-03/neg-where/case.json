@@ -1,0 +1,6 @@
+{
+  "rule": "TRISU-DLIT-03",
+  "command": "audit",
+  "expect": "clean",
+  "why": "Query filtered by tenant."
+}

@@ -1,0 +1,14 @@
+# Hooks other repositories use through pre-commit.
+# In your .pre-commit-config.yaml, set `rev` to the full commit SHA of the release you reviewed.
+- id: trisuella-audit
+  name: TriSuElla blocking gate (audit)
+  entry: solution/cli/trisu_validator.py audit
+  language: script
+  pass_filenames: false
+  always_run: true
+- id: trisuella-shadow
+  name: TriSuElla Shadow AI and AI-BoM check
+  entry: solution/cli/trisu_validator.py shadow
+  language: script
+  pass_filenames: false
+  always_run: true

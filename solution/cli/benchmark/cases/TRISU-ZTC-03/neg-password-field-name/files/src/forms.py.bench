@@ -1,0 +1,2 @@
+PASSWORD_FIELD = "user_password"
+autocomplete_password = "new-password"

@@ -1,0 +1,6 @@
+{
+  "rule": "TRISU-MCP-03",
+  "command": "shadow",
+  "expect": "clean",
+  "why": "Confined container."
+}

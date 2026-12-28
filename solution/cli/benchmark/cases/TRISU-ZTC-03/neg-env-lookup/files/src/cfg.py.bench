@@ -1,0 +1,2 @@
+import os
+api_key = os.environ["SERVICE_API_KEY"]

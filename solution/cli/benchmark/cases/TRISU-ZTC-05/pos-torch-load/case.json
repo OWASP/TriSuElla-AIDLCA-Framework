@@ -1,0 +1,6 @@
+{
+  "rule": "TRISU-ZTC-05",
+  "command": "audit",
+  "expect": "flag",
+  "why": "torch.load without weights_only=True."
+}

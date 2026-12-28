@@ -1,0 +1,3 @@
+import os
+def go(name):
+    os.system('rm ' + name)

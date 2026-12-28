@@ -1,0 +1,2 @@
+--extra-index-url https://pypi.example.org/simple
+requests==2.32.3

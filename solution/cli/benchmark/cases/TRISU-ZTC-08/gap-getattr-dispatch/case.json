@@ -1,0 +1,7 @@
+{
+  "rule": "TRISU-ZTC-08",
+  "command": "audit",
+  "expect": "flag",
+  "why": "Model picks any attribute by name; only one function name is matched.",
+  "known_gap": true
+}

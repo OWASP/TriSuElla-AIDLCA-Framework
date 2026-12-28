@@ -1,0 +1,14 @@
+# Code owners for security-relevant paths (threat model TM-08, TM-09; backlog B-22).
+# With one maintainer, keep "Require review from Code Owners" OFF in branch protection,
+# because GitHub does not let an author approve their own pull request. Turn it on
+# once a second maintainer is added here.
+
+/solution/cli/                 @thundel
+/solution/templates/           @thundel
+/.github/workflows/            @thundel
+/.github/CODEOWNERS            @thundel
+/solution/cli/trisuella.config.yaml @thundel
+/framework/rules/              @thundel
+/SECURITY.md                   @thundel
+/trisuella.waivers.json        @thundel
+/.pre-commit-hooks.yaml        @thundel

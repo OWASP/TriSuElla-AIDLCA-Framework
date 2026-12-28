@@ -1,0 +1,2 @@
+def find(vector_store, query, tenant):
+    return vector_store.similarity_search(query, filter={'tenant': tenant})

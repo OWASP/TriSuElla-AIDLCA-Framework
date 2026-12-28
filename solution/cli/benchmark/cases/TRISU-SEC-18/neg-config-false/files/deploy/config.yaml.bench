@@ -1,0 +1,3 @@
+model:
+  name: org/m
+  trust_remote_code: false

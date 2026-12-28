@@ -1,0 +1,2 @@
+def find(collection, emb):
+    return collection.query(query_embeddings=[emb], n_results=5)

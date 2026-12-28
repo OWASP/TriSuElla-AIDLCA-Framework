@@ -48,3 +48,6 @@ pip-delete-this-directory.txt
 /tmp/
 assets/
 scratch/
+
+# Personal AI-assistant settings (threat model TM-12)
+.claude/settings.local.json

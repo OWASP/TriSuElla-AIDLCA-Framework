@@ -1,0 +1,2 @@
+--index-url https://mirror.internal.example/simple
+requests==2.32.3

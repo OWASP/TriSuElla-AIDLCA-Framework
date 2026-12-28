@@ -1,0 +1,2 @@
+async def go(Runner, agent):
+    return await Runner.run(agent, 'hi', max_turns=10)

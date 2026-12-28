@@ -1,0 +1,6 @@
+{
+  "rule": "TRISU-SHADOW-01",
+  "command": "audit",
+  "expect": "flag",
+  "why": "AI SDK not listed in the AI-BoM."
+}

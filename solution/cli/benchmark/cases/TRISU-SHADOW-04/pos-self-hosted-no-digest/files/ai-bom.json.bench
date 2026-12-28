@@ -1,0 +1,24 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "components": [
+    {
+      "type": "machine-learning-model",
+      "name": "llama",
+      "version": "3.1",
+      "supplier": {
+        "name": "Internal"
+      },
+      "properties": [
+        {
+          "name": "trisuella:sanctioned_status",
+          "value": "approved"
+        },
+        {
+          "name": "trisuella:approval_ref",
+          "value": "ARB-2026-014"
+        }
+      ]
+    }
+  ]
+}

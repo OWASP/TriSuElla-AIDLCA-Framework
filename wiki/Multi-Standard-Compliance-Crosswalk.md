@@ -32,7 +32,7 @@ TriSuElla bridges traditional enterprise cybersecurity frameworks with bleeding-
 
 | Rule Domain Family | TriSuElla Invariants | Primary Global Standards Mapped | Key Assurance Focus |
 | :--- | :--- | :--- | :--- |
-| **Zero Trust Code (`TRISU-ZTC`)** | 8 Rules / 12 Invariants | OWASP ASVS v4.0, CWE Top 25, NIST CSF 2.0 (PR.DS), SOC 2 CC6.1 | AST prevention of SQLi, hardcoded credentials, unsafe execution (`eval`), and loose subprocess calls. |
+| **Zero Trust Code (`TRISU-ZTC`)** | 8 Rules / 12 Invariants | OWASP ASVS 5.0, CWE Top 25, NIST CSF 2.0 (PR.DS), SOC 2 CC6.1 | AST prevention of SQLi, hardcoded credentials, unsafe execution (`eval`), and loose subprocess calls. |
 | **Shadow AI & Catalog (`TRISU-SHADOW`)** | 6 Rules / 14 Invariants | EU AI Act Art. 10/12, NIST AI RMF GOVERN 1.2, ISO 42001 Cl. 8, SOC 2 CC6.6 | Code-to-BOM reconciliation, unauthorized foundation models, enterprise GenAI gateway enforcement. |
 | **Supply Chain & OSS (`TRISU-OSS`)** | 4 Rules / 10 Invariants | CycloneDX AI v1.6, SLSA Level 2+, Sigstore/Cosign, NIST SP 800-161, Executive Order 14028 | Hash-pinned lockfiles, license compliance, AI Bill of Materials provenance, dependency vulnerability gates. |
 | **Agentic AI & MCP (`TRISU-AGENT`)** | 8 Rules / 16 Invariants | OWASP Agentic AI Security, NIST AI RMF MANAGE 2.4, EU AI Act Art. 14 (Human Oversight) | Model Context Protocol tool sandboxing, unconstrained execution defense, human-in-the-loop (HITL) gates. |

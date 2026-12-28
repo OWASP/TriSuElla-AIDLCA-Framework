@@ -82,6 +82,10 @@
         {
           "name": "trisuella:data_classification_limit",
           "value": "Confidential"
+        },
+        {
+          "name": "trisuella:deployment",
+          "value": "hosted-api"
         }
       ]
     },

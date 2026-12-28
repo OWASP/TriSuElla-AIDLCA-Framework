@@ -13,8 +13,8 @@ Load this extension if your project develops web interfaces, exposes or consumes
 - **TRISU-MOB-01 [CRITICAL]**: Hardware-Backed Credential & Key Storage (OWASP Mobile M1).
 - **TRISU-MOB-02 [HIGH]**: Network Security, Certificate Pinning & Cleartext Prohibition (OWASP Mobile M2).
 - **TRISU-MOB-03 [HIGH]**: Anti-Tampering, Root/Jailbreak Detection & Reverse Engineering Defense (OWASP Mobile M3).
-- **TRISU-WEB-01 [CRITICAL]**: Session Management & Secure Cookie Flags (ASVS V2 & V3).
-- **TRISU-WEB-02 [CRITICAL]**: Strict Input Sanitization, Parameterized Queries & Contextual Output Encoding (ASVS V5).
-- **TRISU-WEB-03 [HIGH]**: Modern Security Headers & Content-Security-Policy (CSP) Directives (ASVS V14).
+- **TRISU-WEB-01 [CRITICAL]**: Session Management & Secure Cookie Flags (ASVS 4.0.3 V2 & V3; remap to ASVS 5.0 chapters pending).
+- **TRISU-WEB-02 [CRITICAL]**: Strict Input Sanitization, Parameterized Queries & Contextual Output Encoding (ASVS 4.0.3 V5; remap to ASVS 5.0 chapters pending).
+- **TRISU-WEB-03 [HIGH]**: Modern Security Headers & Content-Security-Policy (CSP) Directives (ASVS 4.0.3 V14; remap to ASVS 5.0 chapters pending).
 
 Full rules in `owasp-full-spectrum-appsec.md`.

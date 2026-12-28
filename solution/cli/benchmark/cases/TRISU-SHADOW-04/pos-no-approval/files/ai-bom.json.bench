@@ -1,0 +1,14 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "components": [
+    {
+      "type": "machine-learning-model",
+      "name": "m1",
+      "supplier": {
+        "name": "Anthropic"
+      },
+      "version": "m1-20250101"
+    }
+  ]
+}

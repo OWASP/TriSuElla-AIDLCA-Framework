@@ -1,0 +1,8 @@
+REV = "0123456789abcdef0123456789abcdef01234567"
+
+
+def load_all(path):
+    pinned = AutoModel.from_pretrained("acme/model", revision=REV, trust_remote_code=False)
+    local = AutoModel.from_pretrained("./models/local")
+    weights = torch.load(path, weights_only=True)
+    return pinned, local, weights

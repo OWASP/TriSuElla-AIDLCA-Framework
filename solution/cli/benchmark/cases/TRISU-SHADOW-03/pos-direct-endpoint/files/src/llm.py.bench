@@ -1,0 +1,1 @@
+URL = "https://api.{{OPENAI_HOST}}/v1/chat/completions"

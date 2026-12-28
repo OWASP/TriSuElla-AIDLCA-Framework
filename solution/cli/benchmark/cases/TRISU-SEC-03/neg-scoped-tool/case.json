@@ -1,0 +1,6 @@
+{
+  "rule": "TRISU-SEC-03",
+  "command": "audit",
+  "expect": "clean",
+  "why": "Scoped tool."
+}

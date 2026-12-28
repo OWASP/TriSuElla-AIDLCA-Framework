@@ -1,0 +1,6 @@
+{
+  "rule": "TRISU-SHADOW-06",
+  "command": "audit",
+  "expect": "clean",
+  "why": "Vector store listed as data."
+}

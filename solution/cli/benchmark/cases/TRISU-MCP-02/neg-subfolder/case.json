@@ -1,0 +1,6 @@
+{
+  "rule": "TRISU-MCP-02",
+  "command": "shadow",
+  "expect": "clean",
+  "why": "Folder below home."
+}

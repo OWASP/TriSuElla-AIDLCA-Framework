@@ -59,10 +59,10 @@ The authoritative, always-current list is the generated
 (for example `TRISU-CSPM`, `TRISU-AIRMF`, `TRISU-API`, `TRISU-MCP`, `TRISU-AIAM`, `TRISU-EUAI`,
 `TRISU-SOC2`) are documented controls, not automated checks.
 
-## 📜 Enforcement guarantee
+## 📜 How findings block
 
 - **`[CRITICAL]` / `[HIGH]`**: atomic stop gate. The scan exits 1 and the pipeline blocks.
-- **`[MEDIUM]` / `[LOW]`**: advisory; requires documented human acceptance in `audit.md`.
+- **`[MEDIUM]` / `[LOW]`**: advisory. Reported and exported to SARIF and OCSF; they block only if `governance.blocking_severities` lists them.
 
 ## 🧪 Develop and test
 

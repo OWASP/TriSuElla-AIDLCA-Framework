@@ -1,0 +1,7 @@
+import os
+from openai import OpenAI
+client = OpenAI()
+def run(task):
+    resp = client.chat.completions.create(model='m', max_tokens=50, messages=[{'role': 'user', 'content': task}])
+    cmd = resp.choices[0].message.content
+    os.system(cmd)

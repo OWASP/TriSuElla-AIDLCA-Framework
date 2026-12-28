@@ -1,0 +1,7 @@
+{
+  "rule": "TRISU-SEC-06",
+  "command": "audit",
+  "expect": "flag",
+  "why": "Model output reaches the sink through a helper function; the check works inside one function.",
+  "known_gap": true
+}

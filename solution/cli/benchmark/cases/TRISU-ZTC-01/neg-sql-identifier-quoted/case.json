@@ -1,0 +1,6 @@
+{
+  "rule": "TRISU-ZTC-01",
+  "command": "audit",
+  "expect": "clean",
+  "why": "Table name quoted by the driver with sql.Identifier."
+}

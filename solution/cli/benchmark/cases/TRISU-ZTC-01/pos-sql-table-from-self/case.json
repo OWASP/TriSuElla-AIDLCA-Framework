@@ -1,0 +1,6 @@
+{
+  "rule": "TRISU-ZTC-01",
+  "command": "audit",
+  "expect": "flag",
+  "why": "Table name filled in from the object; blocks like any other built SQL."
+}

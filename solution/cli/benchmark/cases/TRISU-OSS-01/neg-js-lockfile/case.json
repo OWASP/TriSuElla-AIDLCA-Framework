@@ -1,0 +1,6 @@
+{
+  "rule": "TRISU-OSS-01",
+  "command": "oss",
+  "expect": "clean",
+  "why": "Lockfile committed."
+}

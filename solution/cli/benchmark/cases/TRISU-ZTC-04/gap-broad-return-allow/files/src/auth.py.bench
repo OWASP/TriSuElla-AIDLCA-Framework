@@ -1,0 +1,5 @@
+def allowed(user):
+    try:
+        return check(user)
+    except Exception:
+        return True

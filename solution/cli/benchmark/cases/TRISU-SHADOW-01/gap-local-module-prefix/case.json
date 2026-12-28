@@ -1,0 +1,7 @@
+{
+  "rule": "TRISU-SHADOW-01",
+  "command": "audit",
+  "expect": "clean",
+  "why": "Local module whose name starts with an SDK name is reported as that SDK.",
+  "known_gap": true
+}

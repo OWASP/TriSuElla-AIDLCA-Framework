@@ -1,0 +1,2 @@
+def build(AgentExecutor, agent, tools):
+    return AgentExecutor(agent=agent, tools=tools, max_iterations=None)

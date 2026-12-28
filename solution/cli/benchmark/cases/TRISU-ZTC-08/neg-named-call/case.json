@@ -1,0 +1,6 @@
+{
+  "rule": "TRISU-ZTC-08",
+  "command": "audit",
+  "expect": "clean",
+  "why": "Direct call to one known tool."
+}

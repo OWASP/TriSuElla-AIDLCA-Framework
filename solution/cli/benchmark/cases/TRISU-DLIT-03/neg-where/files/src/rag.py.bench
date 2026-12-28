@@ -1,0 +1,2 @@
+def find(collection, emb, tenant):
+    return collection.query(query_embeddings=[emb], where={'tenant': tenant})

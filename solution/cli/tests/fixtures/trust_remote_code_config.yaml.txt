@@ -1,0 +1,3 @@
+model:
+  name: acme/model
+  trust_remote_code: true

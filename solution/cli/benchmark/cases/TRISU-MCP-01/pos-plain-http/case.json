@@ -1,0 +1,6 @@
+{
+  "rule": "TRISU-MCP-01",
+  "command": "shadow",
+  "expect": "flag",
+  "why": "Remote MCP server over plain HTTP."
+}

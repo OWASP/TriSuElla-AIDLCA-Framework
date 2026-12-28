@@ -1,0 +1,4 @@
+def find(cur, name):
+    q = "SELECT * FROM users WHERE 1=1"
+    q += f" AND name = '{name}'"
+    cur.execute(q)

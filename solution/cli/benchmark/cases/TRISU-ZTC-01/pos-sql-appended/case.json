@@ -1,0 +1,6 @@
+{
+  "rule": "TRISU-ZTC-01",
+  "command": "audit",
+  "expect": "flag",
+  "why": "Caller text appended to a SQL variable before it runs."
+}

@@ -1,0 +1,7 @@
+{
+  "rule": "TRISU-ZTC-01",
+  "command": "audit",
+  "expect": "flag",
+  "why": "SQL built in another function and returned; the check follows variables inside one function only.",
+  "known_gap": true
+}

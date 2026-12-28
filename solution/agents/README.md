@@ -1,5 +1,5 @@
 # 🤖 solution/agents: Multi-Agent Autonomous Development & Governance System
-> **Version**: 3.4.0 | **Status**: Institutionalized Architecture (CI-Verified) | **Consolidated Invariants**: 338 Checks | **Rules**: 237 | **Domain Families**: 33  
+> **Version**: 3.4.0 | **Status**: Designed (specification only; no agent code or automated tests yet, see ADR-0014) | **Consolidated Invariants**: 338 Checks | **Rules**: 237 | **Domain Families**: 33  
 > **Author**: [Bhaskar Puppala (PATEL)](https://www.linkedin.com/in/bhaskerkpatel/)  
 > **Pillars**: SISU, TILLIT, DUGNAD
 
@@ -11,14 +11,14 @@
 
 | Autonomous Agent Architecture Component | Implementation Scope | Progress | Status |
 | :--- | :--- | :---: | :---: |
-| **8-Stage Autonomous Pipeline** | Planner, Designer, Builder, Tester, Releaser, Deployer, Monitor, Improver | 100% | **Institutionalized** |
-| **Zero-Trust Message Protocol (TRISU-ZTP)** | Tamper-evident message envelopes with SPIFFE IDs, nonces, and Cosign sigs | 100% | **Production-Ready** |
-| **Dual-Key Human-in-the-Loop (HITL)** | Dual cryptographic sign-offs (Technical Lead + Compliance DPO) | 100% | **Production-Ready** |
-| **Agentic Identity & Delegation (`TRISU-AIAM`)** | RFC 8693 Token Exchange, ephemeral subagent credentials, mTLS binding | 100% | **Production-Ready** |
-| **Model Context Protocol Security (`TRISU-MCP`)** | Schema sanitization, recursion depth limits, out-of-band human auth | 100% | **Production-Ready** |
-| **Zero Trust Code (ZTC) Guardrails** | In-code AST checks preventing prompt leakage & ambient tool abuse | 100% | **Production-Ready** |
-| **Automated Policy Gatekeeper CLI** | Native integration with `trisu audit`, `trisu shadow`, `trisu oss`, and `trisu bom` | 100% | **Production-Ready** |
-| **CI/CD Multi-Agent Policy Gate** | Automated verification of agent envelopes & policy enforcement | 100% | **Verified Passing** |
+| **8-Stage Autonomous Pipeline** | Planner, Designer, Builder, Tester, Releaser, Deployer, Monitor, Improver | Spec written | **Designed** |
+| **Zero-Trust Message Protocol (TRISU-ZTP)** | Tamper-evident message envelopes with SPIFFE IDs, nonces, and Cosign sigs | Spec written | **Designed** |
+| **Dual-Key Human-in-the-Loop (HITL)** | Dual cryptographic sign-offs (Technical Lead + Compliance DPO) | Spec written | **Designed** |
+| **Agentic Identity & Delegation (`TRISU-AIAM`)** | RFC 8693 Token Exchange, ephemeral subagent credentials, mTLS binding | Spec written | **Designed** |
+| **Model Context Protocol Security (`TRISU-MCP`)** | Schema sanitization, recursion depth limits, out-of-band human auth | Spec written | **Designed** |
+| **Zero Trust Code (ZTC) Guardrails** | In-code AST checks preventing prompt leakage & ambient tool abuse | Partial | **Implemented: 6 of 8 ZTC rules detected** |
+| **Automated Policy Gatekeeper CLI** | Native integration with `trisu audit`, `trisu shadow`, `trisu oss`, and `trisu bom` | Partial | **Implemented: 27 of 237 rules detected, each with a triggering test** |
+| **CI/CD Multi-Agent Policy Gate** | Automated verification of agent envelopes & policy enforcement | Spec written | **Designed** |
 
 ---
 

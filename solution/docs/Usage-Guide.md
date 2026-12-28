@@ -1,7 +1,7 @@
 # 📖 OWASP TriSuElla — Continuous Trust & Assurance Platform Master Usage Guide (v3.4.0)
 
 > **Continuous Trust, Security, AI & Compliance Platform for Digital and AI Systems**  
-> **Software Version**: 3.4.0 | **Framework Version**: 3.4.0 | **Status**: Institutionalized (Production & DevSecOps Ready)  
+> **Software Version**: 3.4.0 | **Framework Version**: 3.4.0 | **Status**: Rules documented; the CLI gate enforces 27 of 237 rules  
 > **Total Checks**: 338 | **Rules**: 237 | **Domain Families**: 33  
 > **Author**: [Bhaskar Puppala (PATEL)](https://www.linkedin.com/in/bhaskerkpatel/)  
 
@@ -23,7 +23,7 @@ $$\textbf{TRUST} \longrightarrow \textbf{VERIFY} \longrightarrow \textbf{CONTROL
 
 ### The 9 Solution Layers
 - **Layer 1: Core Enterprise GRC & Compliance**: SOC 2 Type II, ISO/IEC 27001:2022, ISO/IEC 27701 (Privacy), ISO/IEC 42001 (AIMS), ISO/IEC 23894 (AI Risk), NIST CSF 2.0, NIST SP 800-53 Rev. 5, CIS Controls v8, COBIT, CSA CCM v4.
-- **Layer 2: AI Governance, Safety & Risk (Lifecycle Chain)**: NIST AI RMF 1.0, NIST GenAI Profile (NIST.IR.8596), EU AI Act (2024/1689), OECD AI Principles, AI Incident Mgmt, Model Inventory, Impact Assessments.
+- **Layer 2: AI Governance, Safety & Risk (Lifecycle Chain)**: NIST AI RMF 1.0, NIST GenAI Profile (NIST AI 600-1), EU AI Act (2024/1689), OECD AI Principles, AI Incident Mgmt, Model Inventory, Impact Assessments.
 - **Layer 3: Application & LLM/Agent Security (Empirical Resilience)**: OWASP Top 10 for LLM Applications (2025), OWASP Agentic AI Security, OWASP ASVS, OWASP API Security Top 10, OWASP SAMM, MITRE ATT&CK, MITRE ATLAS, CWE, CISA KEV.
 - **Layer 4: Software Supply-Chain Trust**: CycloneDX AI v1.6, SPDX v2.3, SLSA Level 2+, Sigstore / Cosign, in-toto attestation, hash-pinned lockfiles, license governance.
 - **Layer 5: Cloud & Infrastructure Posture**: CIS Benchmarks (AWS, Azure, GCP, Alibaba, OCI), KSPM, IaC pre-flight (Checkov/Trivy), Secrets Lifecycle (Vault), Zero Trust (NIST SP 800-207).
@@ -99,7 +99,7 @@ Audits dependencies, lockfile hashes, open-source licenses, and AI-BoM attestati
 trisu oss [--dir <directory>] [--sarif trisuella-oss.sarif]
 ```
 - **Checks Performed**:
-  - `TRISU-OSS-01`: Cryptographic lockfile pinning (verifies exact versions and committed lockfiles).
+  - `TRISU-OSS-01`: Exact version pins in requirements files and a committed lockfile for every `pyproject.toml`, `Pipfile` and `package.json` in the tree (see [Running the OSS Supply Chain Auditor](#running-the-oss-supply-chain-auditor)).
   - `TRISU-OSS-03`: License governance (blocks copyleft contamination such as AGPL-3.0, SSPL, EUPL).
   - `TRISU-OSS-04`: Namespace typosquatting and dependency confusion defense.
   - `TRISU-OSS-05`: CycloneDX v1.6 AI-BoM structural and model card attestation validation.
@@ -142,7 +142,116 @@ Scaffolds turnkey governance directives and CI/CD gates into any existing or new
 ```bash
 trisu init --target /path/to/my-repo
 ```
-- Automatically creates `.cursorrules`, `CLAUDE.md`, `.windsurfrules`, `.github/copilot-instructions.md`, `trisuella.config.yaml`, `.pre-commit-config.yaml`, and `.github/workflows/trisuella-gate.yml`.
+- Creates `.cursorrules`, `CLAUDE.md`, `.windsurfrules`, `.github/copilot-instructions.md`, `trisuella.config.yaml`, `.pre-commit-config.yaml`, and `.github/workflows/trisuella-gate.yml`.
+- If any of those files already exists, `init` lists them, writes nothing and exits `1`. Review them, then re-run with `--force` to overwrite. It never writes through a symlink.
+- The scaffolded pre-commit hook and CI workflow run a pinned copy of TriSuElla, not a file in your repository. Before you commit them, replace `v3.5.0` with the full commit SHA of the release you reviewed.
+
+#### Waivers: time-boxed exceptions
+To accept a finding for a limited time, add `trisuella.waivers.json` at the root of the scanned repository:
+```json
+{
+  "waivers": [
+    {
+      "rule": "TRISU-ZTC-07",
+      "path": "scripts/legacy/*.py",
+      "line": 42,
+      "reason": "Legacy job, rewrite tracked in SEC-42",
+      "approved_by": "security-lead",
+      "ticket": "SEC-42",
+      "expires": "2027-03-31"
+    }
+  ]
+}
+```
+- `rule`, `path` (a glob relative to the repository root), `reason`, `approved_by` and `expires` (YYYY-MM-DD) are required. `line` and `ticket` are optional.
+- A waived finding stops blocking but is still printed and appears in SARIF as a suppressed result.
+- After `expires`, the finding blocks again and the gate also reports the expired waiver.
+- `expires` may be at most 30 days ahead; renew a waiver by re-approving it. Leaked credentials (`TRISU-ZTC-03`) and scan-integrity findings cannot be waived.
+- A file that is not valid JSON, or has an entry missing a required field, is rejected whole and the gate fails.
+- Protect the file with CODEOWNERS, because it can turn findings off.
+- `governance.blocking_severities` in `trisuella.config.yaml` can only tighten the gate. `CRITICAL` and `HIGH` always block. `MEDIUM` and `LOW` findings are advisory: printed under "Advisory findings" and kept in SARIF and OCSF, but they do not fail `audit`, `shadow` or `oss` unless you list them. If the setting leaves out `CRITICAL` or `HIGH`, the audit fails; use a waiver for a specific exception instead.
+
+#### Pull requests are judged by the base branch's policy
+On a pull request, the gate reads `trisuella.config.yaml` and `trisuella.waivers.json` from the base branch, not from the pull request (ADR-0018). A waiver or config change in a pull request takes effect only after it is merged.
+```bash
+trisu audit --target . --policy-dir .trisuella-policy
+```
+- The workflow template checks out only those files at the base commit into `.trisuella-policy` and passes `--policy-dir` on pull requests.
+- If `--policy-dir` is not a directory, the command exits 2 and scans nothing.
+- The AI-BoM still comes from the pull request, so a change that adds a model declares it in the same pull request.
+- A pull request can still edit the workflow file. Make the gate a required status check in branch protection, and keep `.github/workflows/` under CODEOWNERS.
+
+#### Pinning models in the AI-BoM
+`trisu shadow` checks that each model in `ai-bom.json` names exactly what was approved (ADR-0019):
+```json
+{"type": "machine-learning-model", "name": "support-bot", "version": "claude-sonnet-4-5-20250929",
+ "supplier": {"name": "Anthropic"},
+ "properties": [{"name": "trisuella:deployment", "value": "hosted-api"}, ...]}
+```
+- `hosted-api` models need a fixed model ID in `version`; `latest` and similar fail.
+- `self-hosted` models, and models with no deployment declared, need `"hashes": [{"alg": "SHA-256", "content": "<digest>"}]`.
+- Add `trisuella:artifact_path` when the weights are in the repository, and `shadow` re-hashes the file.
+
+#### MCP client configs
+`trisu shadow` also reads MCP client configs (`.mcp.json`, `mcp.json`, `.vscode/mcp.json`, `claude_desktop_config.json`, and any JSON file with an `mcpServers` key). For each server it checks (ADR-0021):
+
+| Check | Rule | Fails when |
+|---|---|---|
+| Pinned server | `TRISU-OSS-01` | `npx`, `bunx`, `pnpm dlx`, `uvx` or `pipx` runs a package without an exact version, or a container image has no `@sha256:` digest |
+| Least privilege | `TRISU-MCP-02` | an argument is `/`, `~`, `$HOME` or a drive root |
+| Confined container | `TRISU-MCP-03` | the container runs `--privileged`, uses the host network or PID namespace, adds `SYS_ADMIN`, mounts the Docker socket or mounts `/` or the home folder |
+| Trusted transport | `TRISU-MCP-01` | a remote server URL uses plain `http://` to anything but localhost |
+| No literal secrets | `TRISU-ZTC-03` | a token, key, password or `Authorization` value in `env`, `headers` or `--token=` holds a literal instead of a reference such as `${env:GITHUB_TOKEN}` or `${input:token}` (not waivable) |
+
+A pinned, scoped config looks like this:
+```json
+{"mcpServers": {
+  "docs": {"command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem@2026.1.14", "./docs"]},
+  "github": {"command": "docker",
+             "args": ["run", "-i", "--rm", "-e", "GITHUB_TOKEN", "ghcr.io/github/github-mcp-server@sha256:<digest>"],
+             "env": {"GITHUB_TOKEN": "${env:GITHUB_TOKEN}"}}
+}}
+```
+Most MCP setup guides show `npx -y <package>` with no version, so expect these findings on first run. A config that can't be parsed fails closed. These are static checks: they don't start servers or read their tool lists, so tool-definition poisoning (TRISU-MCP-01) still needs a runtime check (ADR-0021).
+
+#### Scan limits
+- A code file over 5 MB is not scanned and blocks the gate as an incomplete scan, which cannot be waived. Such files are almost always generated: exclude their directory with `--exclude-dir`.
+- Lockfiles, data files and prose are checked for credentials line by line, whatever their size.
+- The workflow template stops the gate job after 15 minutes, so a hung scan fails instead of passing.
+
+#### How code findings are matched
+- Python files are read as code. `eval`, `exec`, `pickle`, `os.system`, `trust_remote_code` and empty catch-all handlers (`except Exception: pass`) are reported only where they are real calls or handlers, not text inside strings or docstrings. Methods that happen to be named `exec` (for example `session.exec`) are not reported.
+- `shell=True` is reported on any call, whatever the function is called.
+- A Python file that does not parse falls back to the line patterns, so nothing goes unchecked.
+- JavaScript and TypeScript use line patterns: `eval(`, `new Function(` and `child_process.exec(` are reported; `RegExp.exec` is not.
+- SARIF paths are relative to the scanned folder, also with `--target`, so GitHub code scanning can link each finding to its file. Waiver paths are relative to the same folder.
+- Results from a first run on six public AI repositories are in [validation/2026-12-13-public-ai-repos.md](validation/2026-12-13-public-ai-repos.md).
+
+#### LLM and agent code checks (ADR-0022)
+`trisu audit` reads Python agent code for six shapes that are unsafe on their face:
+
+| Rule | Reported when |
+|---|---|
+| TRISU-SEC-06 | Text returned by a model call reaches `eval`/`exec`, `os.system`, `subprocess`, SQL `execute`, template rendering or `pickle.loads` in the same function, with no schema validation in between |
+| TRISU-SEC-02 | A system prompt is built from a value named like user input (`user_input`, `query`, `question`) |
+| TRISU-SEC-03 | A function marked as an agent tool runs `os.system`, `eval`/`exec` or a `shell=True` subprocess |
+| TRISU-SEC-04 | LangChain's Python REPL or shell tool, `allow_dangerous_code=True`, or smolagents `executor_type="local"` |
+| TRISU-SEC-08 | An OpenAI `chat.completions.create` or `responses.create` call has no output-token cap |
+| TRISU-MCP-05 | An agent loop bound (`max_iterations`, `max_turns`, `max_steps`, `recursion_limit`) is `None` or 1,000 or more |
+
+The checks stay inside one function, so a clean result is not proof that model output is safe. Human approval for high-impact tools (TRISU-SEC-05, TRISU-MCP-06) is still a review item.
+
+#### OCSF events for your SIEM or data lake
+`audit`, `shadow` and `oss` accept `--ocsf <file>` and write one [OCSF](https://schema.ocsf.io) 1.10.0 Detection Finding event (class 2004) per finding, one JSON object per line:
+```bash
+trisu audit --target . --sarif trisuella-audit.sarif --ocsf trisuella-audit.ocsf.jsonl
+```
+- Each event carries the rule ID (`finding_info.analytic.uid`), severity, file and line, and a run ID (`metadata.correlation_uid`).
+- `unmapped.trisuella.policy_version` is a sha256 over the `trisuella.config.yaml` and `trisuella.waivers.json` that were applied (the base branch's with `--policy-dir`), so you can tell which policy produced a finding.
+- Waived findings are sent with `status_id` 3 (Suppressed) and the waiver in `comment`.
+- Secrets are redacted, exactly as in SARIF.
+- The SARIF file of the same run carries the same run ID and policy version in `runs[0].properties.trisuella`, so the two outputs can be joined.
+- TriSuElla ships no SIEM connectors (ADR-0017): point your SIEM's OCSF or JSON Lines ingestion at the file.
 
 ---
 
@@ -260,6 +369,8 @@ def check_permission(user_id, resource) -> bool:
         return False # Mandatory DENY on failure
 ```
 
+What `trisu audit` reports for TRISU-ZTC-04 today: a handler that catches everything (bare `except`, `except Exception`, `except BaseException`, or a tuple holding one of them) and then drops the error, with a body of only `pass`, `...`, `continue` or a string. A handler for a narrow, named exception, such as `except FileNotFoundError: pass`, is treated as an expected case and is not reported (maintainer decision, 13 Dec 2026). The `return True` case above is not detected statically yet; it stays a review item.
+
 #### Pattern 4: Safe Process Execution vs Shell Injection (TRISU-ZTC-07)
 ```python
 # ❌ INSECURE: Command injection risk via dynamic shell string
@@ -330,12 +441,20 @@ Execute the dedicated OSS security scanner locally or in CI/CD:
 ```bash
 python solution/cli/trisu_validator.py oss
 ```
-This automatically verifies:
-1. Manifest version pinning in `requirements.txt`, `package.json`, and `pyproject.toml`.
-2. Committed lockfile presence (`package-lock.json`, `poetry.lock`, `go.sum`).
-3. Absence of prohibited copyleft licenses.
-4. Typosquatting package checks.
-5. Structural validity of the CycloneDX `ai-bom.json`.
+It checks every dependency manifest in the tree, not only the root. Folders in the default exclude list (`node_modules`, `.venv`, `venv`, `.git` and similar) are skipped.
+
+| Manifest | What is checked |
+|---|---|
+| `requirements*.txt`, any `.txt` in a `requirements/` folder | Every line pinned with `==` (no ranges, wildcards or bare names); editable VCS installs blocked; `--extra-index-url` blocked as dependency confusion (TRISU-OSS-04) |
+| `pyproject.toml` (PEP 621, PEP 735 groups, Poetry) | A committed `uv.lock`, `poetry.lock`, `pdm.lock` or `pylock.toml` when dependencies are declared; license field |
+| `Pipfile` | A committed `Pipfile.lock` |
+| `package.json` | A committed `package-lock.json`, `npm-shrinkwrap.json`, `pnpm-lock.yaml`, `yarn.lock` or `bun.lock` when dependencies are declared; license field |
+| `ai-bom.json` | CycloneDX structure and model approval properties (TRISU-OSS-05) |
+
+- A lockfile in a parent folder counts, so npm, pnpm and uv workspaces with one root lockfile pass.
+- A manifest that cannot be read or parsed blocks the gate as an incomplete scan, never a pass. Reading `pyproject.toml` needs Python 3.11+ or the `tomli` package; on older Python without `tomli` it is reported as incomplete.
+- When no manifest is found, the output says so, so an empty check is never mistaken for a clean one.
+- Not checked yet: lockfile contents and hashes, `go.mod`/`go.sum`, `Cargo.toml`, container images, known vulnerabilities. The typosquat list is a short fixed list, not a registry lookup.
 
 ---
 
@@ -580,6 +699,8 @@ Once approved, the AI generates the code and appends the mandatory checklist:
 ## 🔍 Step 3: Running CLI Audits & Inspecting Results
 
 The framework includes `solution/cli/trisu_validator.py`, a zero-dependency CLI written entirely in Python's standard library.
+
+The code lives in the `solution/cli/trisuella_cli/` package, and `trisu_validator.py` is the entry point that loads it (ADR-0023). Releases are built by `.github/workflows/release.yml` with `SHA256SUMS` and a signed build provenance attestation; see the CLI README for how to verify a download.
 
 ### 3.1 Turnkey Execution & Command Reference
 
@@ -1002,7 +1123,7 @@ No autonomous agent is permitted to deploy to production, modify production data
 
 ## 🧰 The Prompt Template Library (28 Prompts)
 
-The `framework/guides/prompts/` directory contains 28 production-ready prompt templates:
+The `framework/guides/prompts/` directory contains 28 prompt templates:
 - **Planning (`prompts/planning/`)**: Kickoff, requirements gathering, STRIDE/STRIDE-AI threat modeling, and architecture security review.
 - **Build (`prompts/build/`)**: Secure API endpoint generation, security code review, hardened Dockerfiles, and database schemas.
 - **Test (`prompts/test/`)**: API security testing, PyRIT/Garak prompt injection suites, dependency scanning, and secret audit setup.

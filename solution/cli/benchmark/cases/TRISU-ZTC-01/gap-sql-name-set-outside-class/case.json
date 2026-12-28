@@ -1,0 +1,7 @@
+{
+  "rule": "TRISU-ZTC-01",
+  "command": "audit",
+  "expect": "flag",
+  "why": "Table name changed from outside the class; the check reads one class at a time.",
+  "known_gap": true
+}

@@ -1,0 +1,6 @@
+{
+  "rule": "TRISU-SHADOW-01",
+  "command": "audit",
+  "expect": "clean",
+  "why": "SDK supplier is declared in the AI-BoM."
+}

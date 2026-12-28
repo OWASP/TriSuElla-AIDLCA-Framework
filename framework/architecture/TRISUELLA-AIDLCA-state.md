@@ -1,5 +1,5 @@
 # TRISU Framework State
-> **Version**: 3.4.0 | **Status**: Institutionalized Release (Production-Ready, DevSecOps-Ready & CI-Verified)  
+> **Version**: 3.4.0 | **Status**: Rules documented; scanner detects 27 of 237 rules (11.4%); agents and dashboard are Designed, not implemented (ADR-0006)  
 > **Consolidated Invariants**: 338 Checks | **Rules**: 237 | **Domain Families**: 33  
 > **Author**: [Bhaskar Puppala (PATEL)](https://www.linkedin.com/in/bhaskerkpatel/)
 
@@ -9,10 +9,10 @@
 ## 📊 Current Status
 - **Project**: OWASP TriSuElla-AIDLCA Governance Institutionalization
 - **Version**: 3.4.0 (Continuous Trust, Security, AI & Compliance Platform Release)
-- **Current Phase**: **INSTITUTIONALIZED PRODUCTION & ECOSYSTEM ADOPTION**
-- **Current Stage**: Fully Codified, Validated, Crosswalked, and CI/CD Gated
+- **Current Phase**: **Pilot hardening toward v3.5** (see the [ADR log](adr/README.md))
+- **Current Stage**: Rules documented; CI gate enforces 27 of 237 rules
 - **Last Updated**: 2026-09-14
-- **Overall Progress**: [████████████████████] 100%
+- **Rule documentation**: all 237 rules · **Scanner enforcement**: 11.4% (27 of 237 rules) · **Agent runtime**: Designed
 
 ---
 
@@ -22,14 +22,14 @@ The following 33 rule domains are fully integrated and enforced via master speci
 
 | Domain Family | Prefix | Rule Count | Standards & Enforcement Scope |
 | :--- | :--- | :---: | :--- |
-| **System Security Baseline** | `TRISU-BASE` | 15 | OWASP Top 10 (2026), API security, encryption at rest/transit |
-| **AI & Agentic Security** | `TRISU-SEC` | 22 | OWASP Top 10 for LLM Applications (2025 Standard), Agentic Top 20, Deepfake gate |
+| **System Security Baseline** | `TRISU-BASE` | 15 | OWASP Top 10:2025, API security, encryption at rest/transit |
+| **AI & Agentic Security** | `TRISU-SEC` | 22 | OWASP Top 10 for LLM Applications (2025 Standard), OWASP Top 10 for Agentic Applications 2026, Deepfake gate |
 | **Core GRC: SOC 2 Type II** | `TRISU-SOC2` | 4 | SOC 2 Type II (CC6.1..CC8.1) Security, Availability, Integrity, Privacy |
 | **Information Security Management (ISMS)** | `TRISU-ISMS` | 4 | ISO/IEC 27001:2022 ISMS Controls (A.5 Policies, A.6 Organization, A.7 People, A.8 Tech) |
-| **AI Risk Management (NIST AI RMF)** | `TRISU-AIRMF` | 6 | NIST AI RMF 1.0 (Govern, Map, Measure, Manage) & GenAI Profile (NIST.IR.8596) |
+| **AI Risk Management (NIST AI RMF)** | `TRISU-AIRMF` | 6 | NIST AI RMF 1.0 (Govern, Map, Measure, Manage) & GenAI Profile (NIST AI 600-1) |
 | **Full-Spectrum AppSec: API Security** | `TRISU-API` | 5 | OWASP API Security Top 10 (BOLA, Broken Auth, Excessive Exposure, Rate Limiting) |
 | **Full-Spectrum AppSec: Mobile Security** | `TRISU-MOB` | 3 | OWASP Mobile Top 10 (M1 Credential Storage, M2 Network Security, M3 Tampering) |
-| **Full-Spectrum AppSec: Web & ASVS** | `TRISU-WEB` | 3 | OWASP ASVS v4.0 (V2 Auth, V5 Input Validation, V14 Config & Headers) |
+| **Full-Spectrum AppSec: Web & ASVS** | `TRISU-WEB` | 3 | OWASP ASVS 5.0 (authentication, input validation, configuration and HTTP headers chapters) |
 | **Data Literacy & Integrity** | `TRISU-DLIT` | 8 | Provenance attestation, production data air-gap, vector retrieval ACL, data profiling, machine unlearning, consent tracking |
 | **Shadow AI & Model Discovery** | `TRISU-SHADOW` | 6 | AST & regex scan, CycloneDX AI-BOM model reconciliation, GenAI Gateway bypass detection, supplier whitelisting |
 | **Zero Trust Architecture** | `TRISU-TRUST` | 14 | CISA ZT Maturity Model, NIST SP 800-207 |
@@ -47,7 +47,7 @@ The following 33 rule domains are fully integrated and enforced via master speci
 | **Open Source & Supply Chain Security**| `TRISU-OSS` | 6 | Lockfile hash pinning, license scan, CycloneDX AI v1.6 |
 | **Property-Based Testing** | `TRISU-TEST` | 10 | Invariant Proof, Hypothesis, fast-check, proptest |
 | **Lifecycle Gates & Core Workflow** | Core Invariants | 28 | 20-item Code Review Checklist, Inception threat modeling |
-| **TOTAL CONSOLIDATED COVERAGE** | **33 Domains** | **237 Rules** | **338 Consolidated Invariants (100% Gated)** |
+| **TOTAL CONSOLIDATED COVERAGE** | **33 Domains** | **237 Rules** | **338 Consolidated Invariants (27 rules scanner-gated; the rest process-enforced)** |
 
 ---
 
@@ -58,7 +58,7 @@ The following 33 rule domains are fully integrated and enforced via master speci
 - Established the `TRISU-` rule standard as the core governance logic.
 
 ### Phase 2: Multi-Cloud CSPM & Multi-Agent Architecture (Completed)
-- Institutionalized 14 CSPM controls across AWS, Azure, GCP, Alibaba, and OCI.
+- Documented 14 CSPM controls (guidance, no scanner code yet) across AWS, Azure, GCP, Alibaba, and OCI.
 - Codified 8-agent autonomous development pipeline with TRISU-ZTP message envelopes.
 
 ### Phase 3: Zero Trust Code, Supply Chain & Turnkey Tooling (Completed - v3.0)
@@ -68,7 +68,7 @@ The following 33 rule domains are fully integrated and enforced via master speci
 - Implemented automated GitHub Actions CI/CD gate with OASIS SARIF 2.1.0 Code Scanning upload.
 
 ### Phase 4: Production CI/CD Gate Verification & Turnkey Patch (Completed - v3.0.1)
-- Verified live GitHub Actions CI/CD Policy Gate (Run `34675720411`) with 100% success across all 23 pipeline steps.
+- Verified live GitHub Actions CI/CD Policy Gate (Run `34675720411`) with 100% success across all 23 pipeline steps. <!-- evidence: GitHub Actions run 34675720411 -->
 - Validated dual SARIF 2.1.0 uploading and CycloneDX AI v1.6 AI-BoM build archiving.
 - Packaged turnkey zero-dependency local wrappers (`trisu.cmd`, `trisu`) and pip package `trisuella-cli` v3.0.1.
 

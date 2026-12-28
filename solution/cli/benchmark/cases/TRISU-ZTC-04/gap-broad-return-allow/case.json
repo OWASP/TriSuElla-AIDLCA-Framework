@@ -1,0 +1,7 @@
+{
+  "rule": "TRISU-ZTC-04",
+  "command": "audit",
+  "expect": "flag",
+  "why": "Broad except that returns allow; only empty bodies are reported.",
+  "known_gap": true
+}

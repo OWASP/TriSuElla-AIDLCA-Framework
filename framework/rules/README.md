@@ -1,5 +1,5 @@
 # 🔱 TriSuElla-AIDLCA Secure Development Framework
-> **Version**: 3.4.0 | **Status**: Institutionalized (Production-Ready, DevSecOps-Ready & CI-Verified) | **Checks**: 338 | **Rules**: 237 | **Domain Families**: 33  
+> **Version**: 3.4.0 | **Status**: Rules documented; the CLI gate enforces 27 of 237 rules ([enforcement map](ENFORCEMENT-MAP.md)) | **Checks**: 338 | **Rules**: 237 | **Domain Families**: 33  
 > **Author**: [Bhaskar Puppala (PATEL)](https://www.linkedin.com/in/bhaskerkpatel/)  
 > **AI-Driven. Policy-Governed. Trustworthy by Design.**
 
@@ -7,31 +7,31 @@
 
 ---
 
-## 📈 Progress & Implementation Milestones (v3.4.0 Institutionalized & CI-Verified)
+## 📈 Rule documentation status (v3.4.0)
 
-The framework has attained **100% completion** across all 33 governance families and automated enforcement tools:
+All 33 families have documented rules. Documented is not enforced: the scanner detects **27 of 237 rules (11.4%)**, and the rest are enforced by process. See the [enforcement map](ENFORCEMENT-MAP.md) for the per-rule status.
 
-| Domain & Invariant Category | Rule Count | Scope & Standards | Progress |
+| Domain & Invariant Category | Rule Count | Scope & Standards | Rules documented |
 | :--- | :---: | :--- | :---: |
-| **System Security Baseline (`TRISU-BASE`)** | 15 | OWASP Top 10 (2026), API security, encryption | 100% |
-| **AI & Agentic Security (`TRISU-SEC`)** | 22 | OWASP Top 10 for LLM Applications (2025 Standard), Agentic Top 20, Video KYC | 100% |
-| **Data Literacy & Integrity (`TRISU-DLIT`)** | 8 | Provenance attestation, vector retrieval ACL, air-gap PII defense | 100% |
-| **Shadow AI & Model Discovery (`TRISU-SHADOW`)**| 6 | AST & regex scan, AI-BOM reconciliation, Gateway bypass gate | 100% |
-| **Core GRC & ISMS (`TRISU-SOC2`/`ISMS`)** | 8 | SOC 2 Type II (CC6.1..CC8.1), ISO/IEC 27001:2022 ISMS Controls | 100% |
-| **AI Risk Management (`TRISU-AIRMF`)** | 6 | NIST AI RMF 1.0 (Govern, Map, Measure, Manage), GenAI Profile | 100% |
-| **Full-Spectrum AppSec (`TRISU-API`/`MOB`/`WEB`)**| 11 | OWASP API Security Top 10, Mobile Top 10, ASVS v4.0, CWE, CISA KEV | 100% |
-| **Zero Trust Architecture & Code (`TRISU-TRUST`/`ZTC`)** | 22 | CISA ZT Model, NIST SP 800-207, 8 in-code AST invariants | 100% |
-| **Sensitive Data Security (`TRISU-DATA`)** | 10 | DPDPA (India), GDPR, HIPAA, L0–L4 Classification | 100% |
-| **Infrastructure & NTP Integrity (`TRISU-INFRA`)** | 16 | CIS Benchmarks, Cosign/SLSA container gates, NTP sync | 100% |
-| **Cloud & Multi-Cloud CSPM (`TRISU-CLOUD`/`CSPM`)** | 24 | 14 CSPM controls across AWS, Azure, GCP, Alibaba, OCI | 100% |
-| **Privacy, Secure & Safety by Design (`TRISU-DESIGN`)** | 10 | Art. 25 GDPR, NIST SSDF, Privacy-by-Default | 100% |
-| **Regulatory & BFSI Compliance (`TRISU-COMP`/`ISO-IND`)**| 41 | India BFSI (CERT-In 6h), DPDPA, PCI-DSS v4, HIPAA, SOC 2 | 100% |
-| **Property-Based Testing (`TRISU-TEST`)** | 10 | Hypothesis, fast-check, proptest invariant verification | 100% |
-| **Model Context Protocol Security (`TRISU-MCP`)** | 6 | MCP Schema Sanitization, Recursion Bounds, HITL | 100% |
-| **EU AI Act High-Risk Compliance (`TRISU-EUAI`)** | 7 | EU Regulation 2024/1689 (Articles 9–15, CE Gate) | 100% |
-| **Agentic Identity & Delegation (`TRISU-AIAM`)** | 5 | RFC 8693 Token Exchange, SPIFFE/mTLS, Ephemeral Keys | 100% |
-| **Open Source & Supply Chain Security (`TRISU-OSS`)** | 6 | Lockfile hash pinning, license scan, CycloneDX AI v1.6 | 100% |
-| **TOTAL INVARIANTS & POLICIES** | **237 Rules / 338 Checks** | **100% Enforced in Master Rules & Automated CLI** | **100%** |
+| **System Security Baseline (`TRISU-BASE`)** | 15 | OWASP Top 10:2025, API security, encryption | All |
+| **AI & Agentic Security (`TRISU-SEC`)** | 22 | OWASP Top 10 for LLM Applications (2025 Standard), OWASP Top 10 for Agentic Applications 2026, Video KYC | All |
+| **Data Literacy & Integrity (`TRISU-DLIT`)** | 8 | Provenance attestation, vector retrieval ACL, air-gap PII defense | All |
+| **Shadow AI & Model Discovery (`TRISU-SHADOW`)**| 6 | AST & regex scan, AI-BOM reconciliation, Gateway bypass gate | All |
+| **Core GRC & ISMS (`TRISU-SOC2`/`ISMS`)** | 8 | SOC 2 Type II (CC6.1..CC8.1), ISO/IEC 27001:2022 ISMS Controls | All |
+| **AI Risk Management (`TRISU-AIRMF`)** | 6 | NIST AI RMF 1.0 (Govern, Map, Measure, Manage), GenAI Profile | All |
+| **Full-Spectrum AppSec (`TRISU-API`/`MOB`/`WEB`)**| 11 | OWASP API Security Top 10, Mobile Top 10, ASVS 5.0, CWE, CISA KEV | All |
+| **Zero Trust Architecture & Code (`TRISU-TRUST`/`ZTC`)** | 22 | CISA ZT Model, NIST SP 800-207, 8 in-code AST invariants | All |
+| **Sensitive Data Security (`TRISU-DATA`)** | 10 | DPDPA (India), GDPR, HIPAA, L0–L4 Classification | All |
+| **Infrastructure & NTP Integrity (`TRISU-INFRA`)** | 16 | CIS Benchmarks, Cosign/SLSA container gates, NTP sync | All |
+| **Cloud & Multi-Cloud CSPM (`TRISU-CLOUD`/`CSPM`)** | 24 | 14 CSPM controls across AWS, Azure, GCP, Alibaba, OCI | All |
+| **Privacy, Secure & Safety by Design (`TRISU-DESIGN`)** | 10 | Art. 25 GDPR, NIST SSDF, Privacy-by-Default | All |
+| **Regulatory & BFSI Compliance (`TRISU-COMP`/`ISO-IND`)**| 41 | India BFSI (CERT-In 6h), DPDPA, PCI-DSS v4, HIPAA, SOC 2 | All |
+| **Property-Based Testing (`TRISU-TEST`)** | 10 | Hypothesis, fast-check, proptest invariant verification | All |
+| **Model Context Protocol Security (`TRISU-MCP`)** | 6 | MCP Schema Sanitization, Recursion Bounds, HITL | All |
+| **EU AI Act High-Risk Compliance (`TRISU-EUAI`)** | 7 | EU Regulation 2024/1689 (Articles 9–15, CE Gate) | All |
+| **Agentic Identity & Delegation (`TRISU-AIAM`)** | 5 | RFC 8693 Token Exchange, SPIFFE/mTLS, Ephemeral Keys | All |
+| **Open Source & Supply Chain Security (`TRISU-OSS`)** | 6 | Lockfile hash pinning, license scan, CycloneDX AI v1.6 | All |
+| **TOTAL INVARIANTS & POLICIES** | **237 Rules / 338 Checks** | **All documented in the master rules; 27 enforced by the CLI** | **All** |
 
 ---
 

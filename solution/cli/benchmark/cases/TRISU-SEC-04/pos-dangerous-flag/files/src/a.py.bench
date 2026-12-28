@@ -1,0 +1,2 @@
+def build(create_pandas_dataframe_agent, llm, df):
+    return create_pandas_dataframe_agent(llm, df, allow_dangerous_code=True)

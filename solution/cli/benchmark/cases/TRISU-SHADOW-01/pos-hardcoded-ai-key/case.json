@@ -1,0 +1,6 @@
+{
+  "rule": "TRISU-SHADOW-01",
+  "command": "audit",
+  "expect": "flag",
+  "why": "Hardcoded AI provider key."
+}

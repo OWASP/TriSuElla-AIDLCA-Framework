@@ -1,0 +1,4 @@
+TABLES = {"open": "tickets_open", "closed": "tickets_closed"}
+
+def rows(cur, state):
+    cur.execute(f"SELECT * FROM {TABLES[state]}")

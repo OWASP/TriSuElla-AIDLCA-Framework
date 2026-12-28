@@ -1,6 +1,6 @@
 # 🔱 Welcome to the OWASP TriSuElla-AIDLCA Wiki
 
-> **Software Version**: 3.4.0 | **Framework Version**: 3.4.0 | **Status**: Institutionalized (Production-Ready, DevSecOps-Ready & CI-Verified)  
+> **Software Version**: 3.4.0 | **Framework Version**: 3.4.0 | **Status**: Rules documented; the CLI gate enforces 27 of 237 rules  
 > **Consolidated Invariants**: 338 Checks | **Rules**: 237 | **Domain Families**: 33  
 > **Author**: [Bhaskar Puppala (PATEL)](https://www.linkedin.com/in/bhaskerkpatel/)  
 > **Repository**: [OWASP/TriSuElla-AIDLCA-Framework](https://github.com/OWASP/TriSuElla-AIDLCA-Framework)
@@ -59,7 +59,7 @@ TriSuElla derives its strength from three integrated operational engines:
 | Engine | Core Domain | Scope & Primary Enforcements |
 | :--- | :--- | :--- |
 | **TRI (TRUST)** | **Identity, Provenance, Supply Chain, Governance** | Workload Identity (SPIFFE/mTLS), Attenuated Token Exchange (RFC 8693), Training & RAG Dataset Provenance (SHA-256), Open-Source Software Supply Chain (SLSA Level 2+, Hash-pinned lockfiles), and Cryptographic Attestations. |
-| **SU (SECURE)** | **Cybersecurity, AppSec, CloudSec, LLM & Agent Security** | In-Code AST Invariants (Zero Trust Code), OWASP API Security Top 10, OWASP Mobile Top 10, OWASP ASVS v4.0, Multi-Cloud CSPM (AWS, Azure, GCP, Alibaba, OCI), and Model Context Protocol (MCP) Tool Sandboxing. |
+| **SU (SECURE)** | **Cybersecurity, AppSec, CloudSec, LLM & Agent Security** | In-Code AST Invariants (Zero Trust Code), OWASP API Security Top 10, OWASP Mobile Top 10, OWASP ASVS 5.0, Multi-Cloud CSPM (AWS, Azure, GCP, Alibaba, OCI), and Model Context Protocol (MCP) Tool Sandboxing. |
 | **ELLA** | **Evaluate → Learn → Look → Act** | NIST AI RMF Risk Scoring, Automated Adversarial Stress Testing (PyRIT/Garak), Real-Time Statistical Drift Telemetry (PSI / K-S Test), Immutable SARIF 2.1.0 Evidence, and Automated Blocker Circuit Breakers. |
 
 ---
@@ -69,8 +69,8 @@ TriSuElla derives its strength from three integrated operational engines:
 TriSuElla organizes modern digital and AI defense into 9 structural tiers:
 
 1. **Layer 1: Core Enterprise GRC & Compliance** — SOC 2 Type II, ISO/IEC 27001:2022, ISO/IEC 27701, ISO 42001, NIST CSF 2.0, NIST SP 800-53 Rev. 5, CIS Controls v8, COBIT, CSA CCM v4.
-2. **Layer 2: AI Governance, Safety & Risk** — NIST AI RMF 1.0, NIST GenAI Profile (NIST.IR.8596), EU AI Act (2024/1689), OECD AI Principles, AI Incident Management, AI Model Inventory.
-3. **Layer 3: Application & LLM/Agent Security** — OWASP Top 10 for LLM Applications (2025 Standard), OWASP Agentic AI, OWASP ASVS v4.0, OWASP API Security Top 10, MCP Security.
+2. **Layer 2: AI Governance, Safety & Risk** — NIST AI RMF 1.0, NIST GenAI Profile (NIST AI 600-1), EU AI Act (2024/1689), OECD AI Principles, AI Incident Management, AI Model Inventory.
+3. **Layer 3: Application & LLM/Agent Security** — OWASP Top 10 for LLM Applications (2025 Standard), OWASP Agentic AI, OWASP ASVS 5.0, OWASP API Security Top 10, MCP Security.
 4. **Layer 4: Software Supply-Chain Trust** — `Code → Dependency → Package → Container → Build → Artifact → Deployment` (CycloneDX AI v1.6, SLSA, Sigstore/Cosign, in-toto).
 5. **Layer 5: Cloud & Infrastructure Posture** — Multi-Cloud CSPM across AWS, Azure, GCP, Alibaba Cloud, and OCI. Kubernetes KSPM, Secrets Lifecycle (Vault), Zero Trust (NIST SP 800-207).
 6. **Layer 6: Privacy & Data Protection** — EU GDPR, India DPDP Act 2023, ISO 27701, L0–L4 Data Classification, Vector Store Pre-Retrieval ACLs, and Production Data Air-Gaps.

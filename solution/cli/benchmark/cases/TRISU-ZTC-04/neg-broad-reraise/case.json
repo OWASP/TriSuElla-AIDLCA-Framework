@@ -1,0 +1,6 @@
+{
+  "rule": "TRISU-ZTC-04",
+  "command": "audit",
+  "expect": "clean",
+  "why": "Broad except that logs and re-raises."
+}

@@ -1,0 +1,6 @@
+{
+  "rule": "TRISU-MCP-01",
+  "command": "shadow",
+  "expect": "clean",
+  "why": "HTTPS transport."
+}

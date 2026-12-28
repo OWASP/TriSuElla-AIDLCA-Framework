@@ -9,6 +9,10 @@ risk_tier: "Tier-1" # Tier-1 (High Assurance / Regulated), Tier-2 (Standard Ente
 governance:
   audit_file: "./audit.md"
   state_file: "./TRISUELLA-AIDLCA-state.md"
+  # CRITICAL and HIGH always block. MEDIUM and LOW findings are advisory (printed and exported,
+  # not failing) unless listed here. You may add MEDIUM or LOW; you may not remove CRITICAL or HIGH
+  # (the gate fails if you try).
+  # For a specific exception, use trisuella.waivers.json instead.
   blocking_severities:
     - "CRITICAL"
     - "HIGH"

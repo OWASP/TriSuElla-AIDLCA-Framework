@@ -1,0 +1,6 @@
+{
+  "rule": "TRISU-SEC-08",
+  "command": "audit",
+  "expect": "clean",
+  "why": "Cap set."
+}

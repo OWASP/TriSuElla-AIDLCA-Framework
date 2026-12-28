@@ -1,16 +1,7 @@
+"""Legacy shim: all package metadata lives in pyproject.toml (ADR-0023).
+
+Kept so `pip install -e solution/cli` keeps working with older pip and setuptools.
+"""
 from setuptools import setup
 
-setup(
-    name="trisuella-cli",
-    version="3.4.0",
-    author="Bhaskar Puppala (PATEL)",
-    author_email="bhaskarpatelp2@gmail.com",
-    description="OWASP TriSuElla Continuous Trust & Assurance Platform Validator CLI",
-    py_modules=["trisu_validator"],
-    entry_points={
-        "console_scripts": [
-            "trisu = trisu_validator:main",
-            "trisuella = trisu_validator:main",
-        ],
-    },
-)
+setup()

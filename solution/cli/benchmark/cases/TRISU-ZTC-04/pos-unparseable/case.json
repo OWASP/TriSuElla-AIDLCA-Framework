@@ -1,0 +1,6 @@
+{
+  "rule": "TRISU-ZTC-04",
+  "command": "audit",
+  "expect": "flag",
+  "why": "File that cannot be parsed fails closed."
+}

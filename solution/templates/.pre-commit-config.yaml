@@ -1,12 +1,13 @@
-# TriSuElla-AIDLCA Pre-commit Hook Configuration (v2.5)
+# TriSuElla-AIDLCA pre-commit hooks
 # Install: pip install pre-commit && pre-commit install
+#
+# Pin `rev` to the full 40-character commit SHA of the TriSuElla release you reviewed,
+# not a branch or tag, so the gate code cannot change underneath you.
+# `pre-commit autoupdate --freeze` writes the SHA for you.
 
 repos:
-  - repo: local
+  - repo: https://github.com/OWASP/TriSuElla-AIDLCA-Framework
+    rev: v3.5.0  # replace with the release's commit SHA
     hooks:
       - id: trisuella-audit
-        name: TriSuElla Blocking Gate Audit
-        entry: python solution/cli/trisu_validator.py audit
-        language: system
-        pass_filenames: false
-        always_run: true
+      - id: trisuella-shadow

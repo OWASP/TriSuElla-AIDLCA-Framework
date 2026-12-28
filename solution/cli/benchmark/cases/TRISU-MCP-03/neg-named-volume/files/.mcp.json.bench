@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "d": {
+      "command": "docker",
+      "args": [
+        "run",
+        "--rm",
+        "-v",
+        "mcpdata:/data",
+        "img@sha256:abababababababababababababababababababababababababababababababab"
+      ]
+    }
+  }
+}

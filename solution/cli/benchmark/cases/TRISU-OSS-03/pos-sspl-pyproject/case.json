@@ -1,0 +1,6 @@
+{
+  "rule": "TRISU-OSS-03",
+  "command": "oss",
+  "expect": "flag",
+  "why": "SSPL licence in pyproject.toml."
+}

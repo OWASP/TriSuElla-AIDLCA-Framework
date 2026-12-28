@@ -1,0 +1,2 @@
+import { exec as run } from 'node:child_process';
+run(`ls ${dir}`);

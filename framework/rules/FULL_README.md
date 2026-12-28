@@ -21,7 +21,7 @@ The name **TriSuElla** represents the convergence of three foundational forces, 
 **Version**: 3.4.0
 **Author**: [Bhaskar Puppala (PATEL)](https://www.linkedin.com/in/bhaskerkpatel/)
 **Last Updated**: 2026-09-14
-**Status**: Institutionalized Release (Production-Ready, DevSecOps-Ready & CI-Verified)
+**Status**: Rules documented; the CLI gate enforces 27 of 237 rules ([enforcement map](ENFORCEMENT-MAP.md))
 **Total Consolidated Checks**: 338 (across 33 domains, 237 unique rules)
 
 ---
@@ -244,7 +244,7 @@ The framework enforces **338 consolidated checks** across 33 sections with **237
 
 | Extension / Domain | Rules | What It Covers | Primary Standards |
 |---|---|---|---|
-| **Security Baseline** | 15 | Encryption, access control, input validation, supply chain, authentication, HTTP security headers, logging, misconfiguration prevention | OWASP Top 10 (2026) |
+| **Security Baseline** | 15 | Encryption, access control, input validation, supply chain, authentication, HTTP security headers, logging, misconfiguration prevention | OWASP Top 10:2025 |
 | **AI / Agentic / ML Security** | 11 | Prompt injection, secure agent tool use, memory guardrails, LLM I/O validation, model poisoning, RAG security, AI-Driven Collusion, Model-on-Model risks, Video KYC Deepfake Detection [CRITICAL] | OWASP Top 10 for LLM Applications (2025 Standard) |
 | **Privacy + Secure + Safety by Design** | 10 | Data minimization, purpose limitation, privacy-by-default, data subject rights, retention, secure architecture, fail-safe defaults, misuse scenarios, human oversight | GDPR Art. 25, NIST SP 800-160 |
 | **Cloud Security & Multi-Cloud CSPM** | 24 | Part A: 10 platform-agnostic cloud rules; Part B: 14 multi-cloud CSPM auditing standards (KSPM, DSPM, AI-CSPM/CWPP, CIEM, Edge WAF, Shift-Left IaC, WORM, HSM, Sovereignty) across AWS, Azure, GCP, Alibaba Cloud, and OCI | CIS Level 2, NIST SP 800-53, ISO 27001 |
@@ -253,8 +253,8 @@ The framework enforces **338 consolidated checks** across 33 sections with **237
 | **Zero Trust Architecture & Code** | 22 | Identity, continuous authorization, device trust, micro-segmentation, ZT for AI agents, policy-as-code, and 8 in-code invariants (TRISU-ZTC-01..08) | CISA ZT Maturity Model, NIST SP 800-207, ASVS |
 | **Compliance Mapping & BFSI** | 41 | DPDPA India (8 rules COMP-DPDPA-01-08), India BFSI (7 rules CERT-In 6h, 5y Retention, .bank.in), PCI-DSS v4, HIPAA, GDPR | DPDPA 2023, RBI Cyber Resilience, PCI-DSS |
 | **Core Enterprise GRC: SOC 2 & ISO 27001** | 8 | SOC 2 Type II criteria CC6.1..CC8.1 (`TRISU-SOC2-01..04`), ISO/IEC 27001:2022 ISMS Controls A.5..A.8 (`TRISU-ISMS-01..04`) | AICPA SOC 2 Type II, ISO/IEC 27001:2022 |
-| **AI Risk Management (NIST AI RMF)** | 6 | NIST AI RMF 1.0 GOVERN, MAP, MEASURE, MANAGE (`TRISU-AIRMF-01..04`), GenAI Profile NIST.IR.8596 (`TRISU-AIRMF-05`), Red Teaming (`TRISU-AIRMF-06`) | NIST AI 100-1, NIST.IR.8596 |
-| **Full-Spectrum AppSec Suite** | 11 | OWASP API Security Top 10 (`TRISU-API-01..05`), Mobile Top 10 (`TRISU-MOB-01..03`), Web & ASVS v4.0 (`TRISU-WEB-01..03`) | OWASP ASVS v4.0, API Top 10, Mobile Top 10 |
+| **AI Risk Management (NIST AI RMF)** | 6 | NIST AI RMF 1.0 GOVERN, MAP, MEASURE, MANAGE (`TRISU-AIRMF-01..04`), GenAI Profile NIST AI 600-1 (`TRISU-AIRMF-05`), Red Teaming (`TRISU-AIRMF-06`) | NIST AI 100-1, NIST AI 600-1 |
+| **Full-Spectrum AppSec Suite** | 11 | OWASP API Security Top 10 (`TRISU-API-01..05`), Mobile Top 10 (`TRISU-MOB-01..03`), Web & ASVS 5.0 (`TRISU-WEB-01..03`) | OWASP ASVS 5.0, API Top 10, Mobile Top 10 |
 | **Data Literacy & Integrity (TRISU-DLIT)** | 8 | Training/RAG dataset provenance, production data air-gap defense, vector context pre-retrieval ACL, data profiling/drift monitoring, machine unlearning, differential privacy, consent attestation, vector poisoning defense | ISO 5259, DPDPA 2023, EU AI Act |
 | **Shadow AI & Model Discovery (TRISU-SHADOW)** | 6 | AST & regex scan, CycloneDX AI-BOM model reconciliation, GenAI Gateway bypass detection, supplier whitelisting, prompt egress sanitization | Shadow AI Governance, NIST AI RMF |
 | **Property-Based Testing** | 10 | Round-trip, invariant, idempotency, oracle, stateful testing, generator quality, shrinking, reproducibility, framework selection | Property-based testing standards |
@@ -430,8 +430,8 @@ Ready-to-use prompts for every stage of the TRISUELLA-AIDLCA workflow. Copy, fil
 - **The TRI-SU-ELLA Engine Triad** — Formalized TRI (Trust: Identity, Provenance, Supply Chain, Governance), SU (Secure: Cybersecurity, AppSec, CloudSec, LLM/Agent/Data Security), and ELLA (Evaluate-Learn-Look-Act: Risk, Red Teaming, Continuous Telemetry, Evidence, Remediation, Independent Validation).
 - **Universal Operating Formula** — Codified: `TRUST → VERIFY → CONTROL → OBSERVE → VALIDATE`.
 - **Core Enterprise GRC Extension (`TRISU-SOC2`/`ISMS`)** — Codified 8 rules covering SOC 2 Type II trust criteria (`TRISU-SOC2-01..04`) and ISO/IEC 27001:2022 ISMS Annex A controls (`TRISU-ISMS-01..04`).
-- **AI Risk Management Extension (`TRISU-AIRMF`)** — Codified 6 rules covering NIST AI RMF 1.0 (GOVERN, MAP, MEASURE, MANAGE), GenAI Profile (NIST.IR.8596), and continuous red teaming.
-- **Full-Spectrum AppSec Suite (`TRISU-API`/`MOB`/`WEB`)** — Codified 11 rules covering OWASP API Security Top 10 (`TRISU-API-01..05`), Mobile Top 10 (`TRISU-MOB-01..03`), and Web ASVS v4.0 (`TRISU-WEB-01..03`).
+- **AI Risk Management Extension (`TRISU-AIRMF`)** — Codified 6 rules covering NIST AI RMF 1.0 (GOVERN, MAP, MEASURE, MANAGE), GenAI Profile (NIST AI 600-1), and continuous red teaming.
+- **Full-Spectrum AppSec Suite (`TRISU-API`/`MOB`/`WEB`)** — Codified 11 rules covering OWASP API Security Top 10 (`TRISU-API-01..05`), Mobile Top 10 (`TRISU-MOB-01..03`), and Web ASVS 5.0 (`TRISU-WEB-01..03`).
 - **Unified Crosswalk Matrix & Architecture Blueprint** — Published comprehensive architecture blueprints and multi-standard crosswalk matrices in `framework/architecture/`.
 - **Automated CLI Matrix Inspection (`trisu matrix`)** — Added terminal command visualizing the 9 solution layers and TRI-SU-ELLA engine crosswalks.
 - **Master Rulebook Inventory** — Recalibrated full master rules specification to **338 consolidated checks** across **33 domains** and **237 unique rules**.
@@ -448,11 +448,11 @@ Ready-to-use prompts for every stage of the TRISUELLA-AIDLCA workflow. Copy, fil
 - **Enhanced CycloneDX AI v1.6 AI-BOM Schema** — Added model reconciliation properties (`sanctioned_status`, `approval_ref`) and updated master inventory to 305 checks across 26 domains and 204 unique rules.
 
 ### v3.0.1 (2026-09-12) - Production CI/CD Gate Verification & Turnkey Patch
-- **Live CI/CD Policy Gate Verification** — Verified remote GitHub Actions run `34675720411` with 100% success across all 23 pipeline steps (artifact readiness, AST blocking audit, open source supply chain verification, rules index validation, CycloneDX AI-BoM generation, and dual OASIS SARIF 2.1.0 uploads).
+- **Live CI/CD Policy Gate Verification** — Verified remote GitHub Actions run `34675720411` with 100% success across all 23 pipeline steps <!-- evidence: GitHub Actions run 34675720411 --> (artifact readiness, AST blocking audit, open source supply chain verification, rules index validation, CycloneDX AI-BoM generation, and dual OASIS SARIF 2.1.0 uploads).
 - **Universal Multi-Platform CI/CD Support** — Validated zero-dependency local execution (`trisu.cmd`, `trisu`, `python trisu_validator.py`) and provided turnkey integration patterns for GitLab CI (`artifacts:reports:sast`), Azure DevOps (`PublishSecurityAnalysisLogs@3`), and Bitbucket/Jenkins.
 - **Supply Chain & Reporting Hygiene** — Added `*.sarif` to `.gitignore` to maintain clean source trees while archiving build-time governance artifacts.
 
-### v3.0 (2026-09-12) - Institutionalized Release
+### v3.0 (2026-09-12)
 - **Zero Trust Code (ZTC) Extension (`TRISU-ZTC-01..08`)** — Enforced 8 in-code security invariants: explicit boundary validation, scoped object authorization, zero ambient credentials, deterministic fail-closed, banned dynamic deserialization, in-code audit telemetry, prohibited shell execution (`shell=True`), and agent tool confinement with mandatory HITL approval.
 - **Open Source Security & Supply Chain (OSS) Extension (`TRISU-OSS-01..06`)** — Governed direct and transitive dependencies, deterministic lockfile pinning, build-time integrity hashing, copyleft license contamination checks, typosquatting defense, and CycloneDX SBOM/AI-BoM attestation.
 - **Turnkey CLI & Packaging (`solution/cli`)** — Upgraded `trisu_validator.py` to v3.0 with AST-based static scanning, root discovery, domain breakdowns, `trisu oss` supply chain auditor, root convenience wrappers (`trisu.cmd`, `trisu`), and pip packaging (`pyproject.toml`, `setup.py`) for global `trisu` command execution.
@@ -460,7 +460,7 @@ Ready-to-use prompts for every stage of the TRISUELLA-AIDLCA workflow. Copy, fil
 
 ### v2.5 (2026-04-01)
 - **Unified Master Rulebook** — Consolidated **291 rules and checks** across 25 categories into `TRISUELLA_MASTER_RULES_AND_CHECKS.md`.
-- **Full-Spectrum Multi-Cloud CSPM & Auditing Standard (`TRISU-CSPM`)** — Institutionalized 14 enterprise-grade CSPM controls across the top 5 cloud providers (**AWS**, **Microsoft Azure**, **Google Cloud Platform**, **Alibaba Cloud (Aliyun)**, and **Oracle Cloud Infrastructure**):
+- **Full-Spectrum Multi-Cloud CSPM & Auditing Standard (`TRISU-CSPM`)** — Documented 14 enterprise-grade CSPM controls across the top 5 cloud providers (**AWS**, **Microsoft Azure**, **Google Cloud Platform**, **Alibaba Cloud (Aliyun)**, and **Oracle Cloud Infrastructure**):
   - `TRISU-CSPM-01` to `TRISU-CSPM-08`: Continuous CSPM & CIS Level 2 scanning, Workload IAM & Non-Human Identity (NHI) federation, Storage WORM compliance locks, Private network perimeter isolation, Tamper-evident multi-region audit trails, Automated drift remediation, Dedicated Cloud HSM / CMK key management, and Sovereign region geofencing.
   - `TRISU-CSPM-09` to `TRISU-CSPM-14`: Kubernetes Security Posture Management (**KSPM** - EKS/AKS/GKE/ACK/OKE), Database & Data Store Posture (**DSPM** - RDS/Cosmos/Cloud SQL/PolarDB/Autonomous DB), Compute & AI/ML Workload Posture (**AI-CSPM / CWPP** - IMDSv2, SageMaker/Azure OpenAI/Vertex/PAI/GenAI), Cloud Infrastructure Entitlements (**CIEM** - dormant credential revocation & PCI < 15), Cloud Edge WAF & Anti-DDoS Ingress, and Shift-Left Infrastructure-as-Code (**IaC**) pre-flight scanning.
   - Comprehensive **14-Domain Technical Crosswalk Matrix** providing exact operational parity across all 5 major CSPs.
@@ -514,7 +514,7 @@ Original TRISUELLA-AIDLCA rules kit, made platform-independent.
 
 ## 🗺️ Next-Generation Upgrades & Roadmap
 
-### ✅ Completed & Institutionalized in v3.0
+### ✅ Completed in v3.0
 1. **MCP (Model Context Protocol) Security Specification (`TRISU-MCP-01..06`)** — COMPLETED: Tool schema sanitization, recursive loop bounds, and out-of-band human authorization.
 2. **EU AI Act High-Risk Compliance (`TRISU-EUAI-01..07`)** — COMPLETED: Articles 9–15 high-risk classification and CE marking pre-deployment gates.
 3. **Agentic Identity & Token Delegation (`TRISU-AIAM-01..05`)** — COMPLETED: RFC 8693 token exchange, ephemeral credentials, and SPIFFE/mTLS workload isolation.

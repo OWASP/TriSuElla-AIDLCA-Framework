@@ -1,5 +1,5 @@
 # 🔱 OWASP TriSuElla-AIDLCA Policy Gate Validator CLI (`trisu`)
-> **Software Version**: 3.4.0 | **Framework Version**: 3.4.0 | **Status**: Production-Ready (Verified CI/CD & DevSecOps Gate)  
+> **Software Version**: 3.4.0 | **Framework Version**: 3.4.0 | **Status**: Implemented and tested for the 27 rules it detects; not a complete enforcement of all 237 rules (see [ENFORCEMENT-MAP](../../framework/rules/ENFORCEMENT-MAP.md))  
 > **Consolidated Invariants**: 338 Checks | **Rules**: 237 | **Domain Families**: 33  
 > **Author**: [Bhaskar Puppala (PATEL)](https://www.linkedin.com/in/bhaskerkpatel/)
 
@@ -7,22 +7,26 @@ The official zero-dependency command-line utility for the **OWASP TriSuElla-AIDL
 
 ---
 
-## 📈 Progress & Implementation Milestones (v3.4.0)
+## 📈 What each command does today
 
-| Capability / Engine | Scope & Standards | Progress | Status |
-| :--- | :--- | :---: | :---: |
-| **AST Security Audit Engine (`trisu audit`)** | Secret scanning, dangerous sinks (`eval`, `exec`, `shell=True`), ZTC checks, and raw DB dump defense | 100% | **Production-Ready** |
-| **Data Literacy & Integrity Engine** | Vector retrieval ACL pre-filter AST scan, production PII defense, provenance tracking (`TRISU-DLIT`) | 100% | **Production-Ready** |
-| **Shadow AI & Model Discovery (`trisu shadow`)**| AST SDK scanning, undeclared model detection, AI Gateway bypass gate | 100% | **Production-Ready** |
-| **Supply Chain & OSS Engine (`trisu oss`)** | Lockfile hash pinning, copyleft license checks, typosquatting defense | 100% | **Production-Ready** |
-| **CycloneDX AI-BoM Generator (`trisu bom`)** | Automated CycloneDX AI v1.6 Bill of Materials generation | 100% | **Production-Ready** |
-| **Repository Readiness Validator (`trisu check`)**| Validates 12 core framework artifacts & 7 developer templates | 100% | **Production-Ready** |
-| **Master Rule Indexer (`trisu rules`)** | Validates 237 rule identifiers across 33 domain families (338 checks) | 100% | **Production-Ready** |
-| **Unified Crosswalk Matrix (`trisu matrix`)** | Visualizes 9 solution layers & TRI-SU-ELLA continuous assurance engines | 100% | **Production-Ready** |
-| **Project Scaffolder (`trisu init`)** | Instant scaffolding of `.cursorrules`, `CLAUDE.md`, config, and CI gates | 100% | **Production-Ready** |
-| **Multi-Platform Turnkey Launchers** | `trisu.cmd` (Windows), `trisu` (POSIX executable), pip package | 100% | **Production-Ready** |
-| **Universal OASIS SARIF 2.1.0 Export** | Standard SARIF output for GitHub, GitLab, Azure DevOps, and SonarQube | 100% | **Production-Ready** |
-| **GitHub Actions CI/CD Policy Gate** | Live verified run `34675720411` with dual SARIF uploads & artifacts | 100% | **Verified Passing** |
+Status uses the project's ADR vocabulary: Proposed, Designed, Approved, In development, Implemented, Tested, Validated. "Tested" means a unit test triggers it; nothing here is independently validated yet.
+
+| Capability | What it actually checks | Status |
+| :--- | :--- | :---: |
+| **`trisu audit`** | Secrets (AWS, GitHub, private keys, generic API keys) in code, comments, data files and prose, redacted in output; `eval`/`exec`, pickle/torch/joblib loading, `shell=True`, `os.system`, `except: pass`, SQL f-strings, TLS verify off, `trust_remote_code`, model output reaching shell/SQL/`eval` (TRISU-SEC-06), user text in system prompts (SEC-02), shell-capable agent tools (SEC-03), unsandboxed agent code execution (SEC-04), missing token caps (SEC-08), unbounded agent loops (MCP-05) and unpinned model revisions; DB dump files; SSN-shaped strings; fails closed on unparseable files and outside-root symlinks; time-boxed waivers | **Tested** |
+| **Data literacy checks (`TRISU-DLIT`)** | SSN-shaped strings, dump files, vector queries without a filter argument (heuristic) | **Tested** |
+| **`trisu shadow`** | AI SDK imports and model names not declared in the scanned repo's AI-BoM, direct public LLM endpoints, supplier allow-list, AI-BoM approval properties | **Tested** |
+| **`trisu oss`** | Every `requirements*.txt`, `pyproject.toml`, `Pipfile` and `package.json` in the tree: exact pins, committed lockfiles, extra package indexes, a fixed list of prohibited licenses, a five-name typosquat list, AI-BoM format | **Tested** (shallow: not a vulnerability or typosquat database) |
+| **`trisu bom`** | Writes a CycloneDX 1.6 AI-BoM skeleton | **Implemented** |
+| **`trisu check`** | Presence of core artifacts and templates | **Implemented** |
+| **`trisu rules`** | Counts rule identifiers in the master index | **Implemented** |
+| **`trisu matrix`** | Prints the layer and engine crosswalk | **Implemented** |
+| **`trisu init`** | Scaffolds IDE rules, config, a pinned pre-commit hook and CI gate; refuses to overwrite without `--force` | **Tested** |
+| **SARIF 2.1.0 export** | Findings and waived (suppressed) findings; run ID, command and policy version in `runs[].properties.trisuella`, shared with the OCSF output | **Tested** |
+| **OCSF 1.10.0 export (`--ocsf`)** | One Detection Finding event per finding, JSON Lines, with run ID and policy version; checked against the schema's required attributes in tests, not a full schema validator | **Tested** |
+| **Base-branch policy (`--policy-dir`)** | On pull requests, config and waivers come from the base branch, so a pull request cannot waive its own findings (ADR-0018); a pull request can still edit the workflow file | **Tested** |
+| **Scan limits** | Code files over 5 MB block as an incomplete scan (exclude generated directories); data files are streamed; CI job stops after 15 minutes | **Tested** |
+| **Model pinning in the AI-BoM (`shadow`)** | Hosted models need a fixed version; self-hosted models a SHA-256+ digest, re-checked against the file when it is in the repo (ADR-0019) | **Tested** |
 
 ---
 
@@ -65,6 +69,16 @@ trisu matrix
 trisu init --target ./my-app
 ```
 
+### Code layout
+The code is in the `trisuella_cli/` package next to this file, one module per subject (ADR-0023). `trisu_validator.py` is the entry point: it loads the package, so the commands above work unchanged. To use the CLI elsewhere, copy the whole `solution/cli` folder, not the single file. The version is set only in `trisuella_cli/_version.py`.
+
+### Releases and how to check a download
+Pushing an annotated tag `vX.Y.Z` on a merged commit runs `.github/workflows/release.yml`. It checks the tag against `_version.py`, runs the tests and gates, builds with hash-pinned tools, writes `SHA256SUMS`, signs a build provenance attestation and, after a maintainer approves, publishes to PyPI with trusted publishing (no stored token). To check a file you downloaded:
+```bash
+sha256sum -c SHA256SUMS
+gh attestation verify trisuella_cli-X.Y.Z-py3-none-any.whl --repo OWASP/TriSuElla-AIDLCA-Framework
+```
+
 ---
 
 ## 🛠 Commands Matrix
@@ -72,13 +86,13 @@ trisu init --target ./my-app
 | Command | Description | Exit Code Behavior |
 |---|---|---|
 | `trisu check` | Verifies repository readiness, core artifacts, and drop-in templates | Exits `0` if all artifacts exist; `1` if missing |
-| `trisu audit` | Scans workspace for hardcoded secrets, dangerous sinks (`eval`, `exec`, `shell=True`), ZTC and Shadow AI violations | Exits `1` if `[CRITICAL]` or `[HIGH]` findings exist; `0` if clean |
-| `trisu shadow` | Scans codebase for undeclared AI model invocations, supplier whitelist violations, and Gateway bypasses | Exits `1` if unapproved or undeclared AI models are detected |
+| `trisu audit` | Scans workspace for hardcoded secrets, dangerous sinks (`eval`, `exec`, `shell=True`), ZTC and Shadow AI violations | Exits `1` if unwaived findings exist; `0` if clean. Honors `trisuella.waivers.json` (see Usage Guide) |
+| `trisu shadow` | Scans codebase for undeclared AI model invocations, supplier whitelist violations and Gateway bypasses, checks model pinning in the AI-BoM, and checks MCP client configs (pinned servers, scoped access, no literal secrets) | Exits `1` if unapproved or undeclared AI models are detected |
 | `trisu oss` | Audits open source dependencies, pinned lockfiles, license contamination, and supply chain integrity | Exits `1` on unpinned dependencies or GPL in proprietary projects |
 | `trisu bom` | Generates CycloneDX AI v1.6 Bill of Materials (`ai-bom.json`) with sanctioned status & model tracking | Exits `0` on successful generation |
 | `trisu rules` | Validates master rules index and displays breakdown across all 33 domains and 237 rules (338 checks) | Exits `0` on valid index |
 | `trisu matrix`| Displays unified crosswalk matrix across 9 solution layers and TRI-SU-ELLA engines | Exits `0` on successful display |
-| `trisu init` | Scaffolds TriSuElla governance templates (`.cursorrules`, `CLAUDE.md`, config, CI workflow) into a project | Exits `0` on successful scaffolding |
+| `trisu init` | Scaffolds TriSuElla governance templates (`.cursorrules`, `CLAUDE.md`, config, CI workflow) into a project | Exits `0` on success; `1` if a file already exists (use `--force` to overwrite) |
 
 ---
 

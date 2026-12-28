@@ -1,0 +1,5 @@
+import os
+from agents import function_tool
+@function_tool
+def run_command(cmd: str) -> str:
+    return str(os.system(cmd))

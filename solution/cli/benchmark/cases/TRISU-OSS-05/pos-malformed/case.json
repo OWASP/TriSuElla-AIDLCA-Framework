@@ -1,0 +1,6 @@
+{
+  "rule": "TRISU-OSS-05",
+  "command": "oss",
+  "expect": "flag",
+  "why": "AI-BoM is not valid JSON."
+}

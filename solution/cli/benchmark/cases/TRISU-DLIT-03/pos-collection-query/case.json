@@ -1,0 +1,6 @@
+{
+  "rule": "TRISU-DLIT-03",
+  "command": "audit",
+  "expect": "flag",
+  "why": "Chroma query with no where filter."
+}

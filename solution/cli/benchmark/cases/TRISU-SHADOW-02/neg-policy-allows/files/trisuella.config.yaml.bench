@@ -1,0 +1,3 @@
+shadow_ai_governance:
+  allowed_model_suppliers:
+    - "OpenAI"

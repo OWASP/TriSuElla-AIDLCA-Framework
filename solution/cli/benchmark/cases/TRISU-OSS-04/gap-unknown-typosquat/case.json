@@ -1,0 +1,7 @@
+{
+  "rule": "TRISU-OSS-04",
+  "command": "oss",
+  "expect": "flag",
+  "why": "Typosquat that is not on the fixed list of known names.",
+  "known_gap": true
+}

@@ -1,0 +1,2 @@
+from agents import ShellTool
+tool = ShellTool(environment={'type': 'container_auto'})
