@@ -16,7 +16,7 @@ from .core import (  # noqa: F401
     outside_root, report_policy_source,
 )
 from .config import gate_policy_findings, get_declared_ai_assets, load_trisuella_config, split_blocking
-from .ztc import oversize_finding
+from .ztc import _walk_error_finding, oversize_finding
 from .filescan import scan_file_for_secrets_only, scan_file_for_shadow_ai, scan_file_for_ztc
 from .oss import audit_dependency_manifest, find_dependency_manifests
 from .modelpin import model_pin_findings
@@ -101,7 +101,8 @@ def cmd_oss(root_dir: Path, target_dir: Path = None, sarif_file: str = None, ocs
     
     findings = []
     
-    manifests = find_dependency_manifests(search_path)
+    manifests = find_dependency_manifests(
+        search_path, onerror=lambda err: findings.append(_walk_error_finding(err, search_path)))
     print(f"  Dependency manifests found: {len(manifests)}")
     if not manifests:
         print(f"  {Colors.YELLOW}No dependency manifests (requirements*.txt, pyproject.toml, Pipfile, package.json) found; "
@@ -205,7 +206,8 @@ def cmd_audit(root_dir: Path, target_dir: Path = None, sarif_file: str = None, e
     skipped_dirs = set()
     open_findings.extend(gate_policy_findings(config))
     
-    for root, dirs, files in os.walk(search_path):
+    for root, dirs, files in os.walk(
+            search_path, onerror=lambda err: open_findings.append(_walk_error_finding(err, search_path))):
         skipped_dirs.update(d for d in dirs if d in exclude_dirs)
         dirs[:] = [d for d in dirs if d not in exclude_dirs]
         for fname in files:
@@ -326,7 +328,8 @@ def cmd_shadow(root_dir: Path, target_dir: Path = None, sarif_file: str = None, 
     print(f"\n  {Colors.BLUE}--> Running Code-to-BOM Reconciliation & Egress Scanner (TRISU-SHADOW-01/03/05/06)...{Colors.RESET}")
     exclude_dirs = set(DEFAULT_EXCLUDE_DIRS) | set(extra_exclude or ())
     skipped_dirs = set()
-    for root, dirs, files in os.walk(search_path):
+    for root, dirs, files in os.walk(
+            search_path, onerror=lambda err: findings.append(_walk_error_finding(err, search_path))):
         skipped_dirs.update(d for d in dirs if d in exclude_dirs)
         dirs[:] = [d for d in dirs if d not in exclude_dirs]
         for fname in files:
