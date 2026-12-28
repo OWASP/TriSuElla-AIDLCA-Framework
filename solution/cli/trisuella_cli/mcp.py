@@ -8,7 +8,7 @@ import json
 import re
 from pathlib import Path
 
-from .core import is_placeholder, redacted
+from .core import is_placeholder, mask_secrets, redacted
 from .ztc import _scan_incomplete
 
 # ---------------------------------------------------------------------------
@@ -103,17 +103,31 @@ def _docker_image_and_risks(args: list):
     return image, risks
 
 
+def _has_escaped_member(text: str, name: str) -> bool:
+    """True when a JSON member spelled with \\u escapes decodes to `name` (the file is not parsed)."""
+    if "\\u" not in text:
+        return False
+    for match in re.finditer(r'("(?:[^"\\\n]|\\.)*")\s*:', text):
+        try:
+            if "\\u" in match.group(1) and json.loads(match.group(1)) == name:
+                return True
+        except ValueError:
+            continue
+    return False
+
+
 def scan_mcp_config(fpath: Path, root_dir: Path) -> list:
     """Static checks on an MCP client config: pinned servers, scoped access, no literal secrets."""
     rel_path = str(fpath.relative_to(root_dir)) if fpath.is_relative_to(root_dir) else fpath.name
     try:
-        if fpath.stat().st_size > MCP_PARSE_LIMIT_BYTES:
-            return []
+        oversized = fpath.stat().st_size > MCP_PARSE_LIMIT_BYTES
         text = fpath.read_text(encoding="utf-8", errors="replace")
     except OSError as err:
         return [_scan_incomplete(rel_path, err)]
-    if fpath.name not in MCP_CONFIG_NAMES and '"mcpServers"' not in text:
+    if fpath.name not in MCP_CONFIG_NAMES and '"mcpServers"' not in text and not _has_escaped_member(text, "mcpServers"):
         return []
+    if oversized:  # padding a config must not hide it (callers cap the file size before this check)
+        return [_scan_incomplete(rel_path, ValueError("MCP config is over the 1 MB parse limit"))]
     try:
         data = _load_mcp_json(text)
     except json.JSONDecodeError as err:
@@ -154,12 +168,12 @@ def scan_mcp_config(fpath: Path, root_dir: Path) -> list:
                                  f"{label} container {r}; run MCP servers in a confined container"))
             if image and "@sha256:" not in image:
                 findings.append((rel_path, ln, "HIGH", "TRISU-OSS-01",
-                                 f"{label} image '{image}' is not pinned by digest (@sha256:...)"))
+                                 f"{label} image '{mask_secrets(image)}' is not pinned by digest (@sha256:...)"))
         if pkg and not pkg.startswith((".", "/", "file:", "~")):
             pinned = _NPM_PINNED.match(pkg) if kind == "npm" else _PY_PINNED.search(pkg)
             if not pinned:
                 findings.append((rel_path, ln, "HIGH", "TRISU-OSS-01",
-                                 f"{label} runs '{pkg}' without an exact version, so each start may fetch new code"))
+                                 f"{label} runs '{mask_secrets(pkg)}' without an exact version, so each start may fetch new code"))
 
         # Transport (TRISU-MCP-01): remote tool definitions must not travel over plain HTTP.
         url = str(cfg.get("url") or cfg.get("serverUrl") or "")

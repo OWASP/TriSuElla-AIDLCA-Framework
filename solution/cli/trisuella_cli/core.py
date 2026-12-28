@@ -90,6 +90,16 @@ SECRET_PATTERNS = [
     (re.compile(r"""(?:api[_-]?key|secret[_-]?key|auth[_-]?token)\s*[=:]\s*['"][A-Za-z0-9_\-]{24,}['"]""", re.IGNORECASE), "Ambient Static API Key"),
 ]
 
+# Keys issued by AI providers. A match is both undeclared AI use (TRISU-SHADOW-01) and a leaked
+# credential (TRISU-ZTC-03, which cannot be waived).
+SHADOW_KEY_PATTERNS = [
+    (re.compile(r"""\bsk-(?:(?:proj|svcacct)-[a-zA-Z0-9_\-]{24,}|[a-zA-Z0-9]{24,}\b)"""), "OpenAI Secret Key"),
+    (re.compile(r"""\bsk-ant-[a-zA-Z0-9_\-]{24,}\b"""), "Anthropic API Key"),
+    (re.compile(r"""\bAIzaSy[a-zA-Z0-9_\-]{33}\b"""), "Google AI API Key"),
+    (re.compile(r"""\bhf_[a-zA-Z0-9]{34}\b"""), "HuggingFace Access Token"),
+    (re.compile(r"""\bgsk_[a-zA-Z0-9]{40,}\b"""), "Groq API Key"),
+]
+
 
 def is_secret_only_scannable(fname: str) -> bool:
     return fname.lower().endswith(SECRET_ONLY_SUFFIXES)
@@ -134,9 +144,9 @@ def _looks_like_password_value(val: str) -> bool:
 def password_literal(line: str, dotenv: bool = False):
     """The matched text of a hardcoded password on `line`, or None."""
     for pattern in ((_PASSWORD_QUOTED, _PASSWORD_DOTENV) if dotenv else (_PASSWORD_QUOTED,)):
-        m = pattern.search(line)
-        if m and _looks_like_password_value(m.group("val")):
-            return m.group(0)
+        for m in pattern.finditer(line):
+            if _looks_like_password_value(m.group("val")):
+                return m.group(0)
     return None
 
 
@@ -151,6 +161,21 @@ def redacted(desc: str) -> str:
     A hash, even a truncated one, would let anyone who reads a CI log test guesses against it.
     """
     return f"{desc} (value redacted)"
+
+
+_URL_USERINFO = re.compile(r"(://)[^/\s]+@")
+# Masking is wider than detection: hiding too much costs nothing, printing a credential does.
+_CREDENTIAL_ASSIGNMENT = re.compile(
+    r"""(?P<key>(?:password|passwd|pwd|passphrase|secret|token|api[_-]?key|access[_-]?key)[A-Za-z0-9_\-]*"""
+    r"""["']?\s*(?::=|[:=])\s*)(?P<val>"[^"]*"|'[^']*'|[^\s"'&;,)}\]]+)""", re.IGNORECASE)
+
+
+def mask_secrets(text: str) -> str:
+    """`text` with anything credential-shaped replaced, for findings that quote part of a file."""
+    text = _URL_USERINFO.sub(r"\1***@", text)
+    for pattern, _desc in SECRET_PATTERNS + SHADOW_KEY_PATTERNS:
+        text = pattern.sub("***", text)
+    return _CREDENTIAL_ASSIGNMENT.sub(lambda m: m.group("key") + "***", text)
 
 
 def outside_root(fpath: Path, root: Path):

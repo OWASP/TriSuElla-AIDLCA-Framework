@@ -1,2 +1,2 @@
 from transformers import AutoModel
-m = AutoModel.from_pretrained('org/m', revision='a1b2c3d', trust_remote_code=True)
+m = AutoModel.from_pretrained('org/m', revision='0123456789abcdef0123456789abcdef01234567', trust_remote_code=True)

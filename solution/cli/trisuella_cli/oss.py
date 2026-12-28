@@ -8,8 +8,8 @@ import json
 import re
 from pathlib import Path
 
-from .core import DEFAULT_EXCLUDE_DIRS, outside_root
-from .ztc import _scan_incomplete
+from .core import DEFAULT_EXCLUDE_DIRS, mask_secrets, outside_root
+from .ztc import _scan_incomplete, walk_error_recorder
 
 # --- Dependency manifests (trisu oss) -------------------------------------------------
 # Every manifest in the tree is checked, not just the root (validation run 2026-12-13:
@@ -25,10 +25,13 @@ _REQ_SKIP_OPTIONS = ("-r", "--requirement", "-c", "--constraint", "--hash", "--r
                      "--trusted-host", "--pre", "-f", "--find-links")
 
 
-def find_dependency_manifests(search_path: Path) -> list:
-    """All dependency manifests under search_path, skipping DEFAULT_EXCLUDE_DIRS."""
+def find_dependency_manifests(search_path: Path, errors: list = None) -> list:
+    """All dependency manifests under search_path, skipping DEFAULT_EXCLUDE_DIRS.
+
+    Folders that cannot be listed are added to `errors` as incomplete-scan findings."""
+    errors = [] if errors is None else errors
     found = []
-    for root, dirs, files in os.walk(search_path):
+    for root, dirs, files in os.walk(search_path, onerror=walk_error_recorder(search_path, errors)):
         dirs[:] = sorted(d for d in dirs if d not in DEFAULT_EXCLUDE_DIRS)
         in_req_dir = Path(root).name.lower() == "requirements"
         for fname in sorted(files):
@@ -157,7 +160,7 @@ def _audit_requirements_txt(manifest: Path, rel: str) -> list:
         if line_str.startswith("--extra-index-url"):
             findings.append((rel, idx, "HIGH", "TRISU-OSS-04",
                              "Extra package index allows dependency confusion (public packages can shadow private ones): "
-                             f"{line_str[:80]}"))
+                             f"{mask_secrets(line_str)[:80]}"))
             continue
         if line_str.split()[0].split("=")[0] in _REQ_SKIP_OPTIONS:
             continue
@@ -165,14 +168,14 @@ def _audit_requirements_txt(manifest: Path, rel: str) -> list:
             target = line_str.split(None, 1)[1] if " " in line_str else ""
             if target.startswith((".", "/")) or target.startswith("file:"):
                 continue  # local editable install
-            findings.append((rel, idx, "HIGH", "TRISU-OSS-01", f"Unpinned editable/VCS dependency: {line_str}"))
+            findings.append((rel, idx, "HIGH", "TRISU-OSS-01", f"Unpinned editable/VCS dependency: {mask_secrets(line_str)}"))
             continue
         spec = line_str.split(";", 1)[0].strip()  # drop environment markers
         name = _req_name(spec)
         if name in KNOWN_TYPOSQUATS:
             findings.append((rel, idx, "CRITICAL", "TRISU-OSS-04", f"Malicious or typosquatted package identified: {name}"))
         if any(op in spec for op in (">=", ">", "~=", "<=", "<", "!=", "*")) or "==" not in spec:
-            findings.append((rel, idx, "HIGH", "TRISU-OSS-01", f"Unpinned or floating dependency version: {line_str}"))
+            findings.append((rel, idx, "HIGH", "TRISU-OSS-01", f"Unpinned or floating dependency version: {mask_secrets(line_str)}"))
     return findings
 
 
