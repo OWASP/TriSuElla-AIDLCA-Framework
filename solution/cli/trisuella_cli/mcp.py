@@ -107,11 +107,21 @@ def scan_mcp_config(fpath: Path, root_dir: Path) -> list:
     """Static checks on an MCP client config: pinned servers, scoped access, no literal secrets."""
     rel_path = str(fpath.relative_to(root_dir)) if fpath.is_relative_to(root_dir) else fpath.name
     try:
-        if fpath.stat().st_size > MCP_PARSE_LIMIT_BYTES:
-            return []
-        text = fpath.read_text(encoding="utf-8", errors="replace")
+        with fpath.open("rb") as stream:
+            payload = stream.read(MCP_PARSE_LIMIT_BYTES + 1)
     except OSError as err:
         return [_scan_incomplete(rel_path, err)]
+
+    oversized = len(payload) > MCP_PARSE_LIMIT_BYTES
+    if oversized:
+        recognized = fpath.name in MCP_CONFIG_NAMES or b'"mcpServers"' in payload[:MCP_PARSE_LIMIT_BYTES]
+        if recognized:
+            return [(rel_path, 1, "HIGH", "TRISU-ZTC-04",
+                     f"Scan incomplete (fail-closed): MCP config exceeds the "
+                     f"{MCP_PARSE_LIMIT_BYTES // (1024 * 1024)} MB parse limit")]
+        return []
+
+    text = payload.decode("utf-8", errors="replace")
     if fpath.name not in MCP_CONFIG_NAMES and '"mcpServers"' not in text:
         return []
     try:
