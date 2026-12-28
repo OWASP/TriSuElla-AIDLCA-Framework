@@ -44,7 +44,7 @@ publish_to_wiki() {
 
     cd "$temp_dir"
     git config user.name "Bhaskar Puppala (PATEL)"
-    git config user.email "bhaskar@trisuella.org"
+    git config user.email "bhaskarpatelp2@gmail.com"
     git add .
     if git diff --cached --quiet; then
         echo "[✓] Wiki for $name is already up to date."
