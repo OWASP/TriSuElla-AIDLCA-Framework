@@ -216,6 +216,7 @@ Most MCP setup guides show `npx -y <package>` with no version, so expect these f
 
 #### Scan limits
 - A code file over 5 MB is not scanned and blocks the gate as an incomplete scan, which cannot be waived. Such files are almost always generated: exclude their directory with `--exclude-dir`.
+- A folder that can't be listed, a scan target that doesn't exist, and an MCP config over 1 MB also block as an incomplete scan.
 - Lockfiles, data files and prose are checked for credentials line by line, whatever their size.
 - The workflow template stops the gate job after 15 minutes, so a hung scan fails instead of passing.
 
