@@ -36,6 +36,16 @@ def place(tmp, fixture, dest):
     path.write_text(text, encoding="utf-8")
 
 
+def symlink_or_skip(test, link, target):
+    """Create a symlink, or skip the test when Windows withholds the privilege."""
+    try:
+        link.symlink_to(target)
+    except OSError as exc:
+        if getattr(exc, "winerror", None) != 1314:  # ERROR_PRIVILEGE_NOT_HELD
+            raise
+        test.skipTest("creating symlinks needs a privilege this Windows account lacks")
+
+
 class DetectionTests(unittest.TestCase):
     CASES = [
         ("eval_sink.py.txt", "src/bad.py", "TRISU-ZTC-05"),
@@ -101,7 +111,7 @@ class DetectionTests(unittest.TestCase):
         # Threat model TM-05: a PR must not make CI read files outside the checkout.
         with tempfile.TemporaryDirectory() as outside, tempfile.TemporaryDirectory() as tmp:
             place(outside, "aws_key.py.txt", "secret.py")
-            (Path(tmp) / "link.py").symlink_to(Path(outside) / "secret.py")
+            symlink_or_skip(self, Path(tmp) / "link.py", Path(outside) / "secret.py")
             code, out = run("audit", "--target", tmp)
             self.assertEqual(code, 1, out)
             self.assertIn("Symlink points outside the scan root", out)
@@ -308,7 +318,7 @@ class WaiverTests(unittest.TestCase):
             write_waivers(tmp, waiver())
             code, out = run("audit", "--target", tmp)
             self.assertEqual(code, 1, out)
-            self.assertIn("other/bad.py", out)
+            self.assertIn("other/bad.py", out.replace("\\", "/"))  # Windows prints backslashes
 
     def test_waiver_applies_to_shadow(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -643,7 +653,7 @@ class InitTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as outside, tempfile.TemporaryDirectory() as tmp:
             victim = Path(outside) / "victim.txt"
             victim.write_text("keep\n", encoding="utf-8")
-            (Path(tmp) / "CLAUDE.md").symlink_to(victim)
+            symlink_or_skip(self, Path(tmp) / "CLAUDE.md", victim)
             code, out = run("init", "--target", tmp, "--force")
             self.assertEqual(code, 1, out)
             self.assertEqual(victim.read_text(encoding="utf-8"), "keep\n")
